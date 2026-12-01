@@ -14,9 +14,11 @@
     <link type="text/css" href="styles/ol3-contextmenu.min.css" media="screen" rel="stylesheet" title="CSS" />
     <link type="text/css" href="styles/xterm.css" media="screen" rel="stylesheet" title="CSS" />
     <link type="text/css" href="styles/flatpickr.min.css" media="screen" rel="stylesheet" title="CSS">
+    <link type="text/css" href="styles/filecommander.css" media="screen" rel="stylesheet" title="CSS" />
     {{{customCSSTags}}}
     <link rel="apple-touch-icon" href="/favicon-303x303.png" />
     <script type="text/javascript" src="scripts/common-0.0.1{{{min}}}.js"></script>
+    <script type="text/javascript" src="scripts/meshdeploy-0.0.1.js"></script>
     <script type="text/javascript" src="scripts/meshcentral{{{min}}}.js"></script>
     <script type="text/javascript" src="scripts/amt-0.2.0{{{min}}}.js"></script>
     <script type="text/javascript" src="scripts/amt-wsman-0.2.0{{{min}}}.js"></script>
@@ -47,6 +49,7 @@
     <script keeplink=1 type="text/javascript" src="scripts/moment{{min}}.js"></script>
     <script keeplink=1 type="text/javascript" src="scripts/chartjs-adapter-moment{{{min}}}.js"></script>
     <script keeplink=1 type="text/javascript" src="scripts/filesaver.min.js"></script>
+    <script type="text/javascript" src="scripts/filecommander.js"></script>
     <script keeplink=1 type="text/javascript" src="scripts/ol{{{min}}}.js"></script>
     <script keeplink=1 type="text/javascript" src="scripts/ol3-contextmenu{{{min}}}.js"></script>
     <script keeplink=1 type="text/javascript" src="scripts/purify{{{min}}}.js"></script>
@@ -330,6 +333,7 @@
                             <button type="button" title="Expand All" id="ExpandAllButton" onclick="cmexpandaction(1)"><img src="images/icon-expand.png" width="10" height="10"></button>
                             <input type=button id=SelectAllButton onclick="selectallButtonFunction();" value="Select All" />&nbsp;
                             <input type=button id=GroupActionButton disabled="disabled" value="Group Action" onclick=groupActionFunction() />&nbsp;
+                            <input type=button id=MassDeployButton value="Deploy" title="Push files and run commands on the selected devices" onclick=openMassDeploy() />&nbsp;
                             <input type=button id=ScrollToTopButton onclick="onDevicesScroll(true);" style="display:none;margin-right:4px" value="Scroll To Top" />
                             <input id=SearchInput type=input autocomplete=off placeholder=Filter onchange=onDeviceSearchChanged(event) onclick=onDeviceSearchChanged(event) onkeyup=onDeviceSearchChanged(event) onfocus=onSearchFocus(1) onblur=onSearchFocus(0) title="Filter devices by name or prefix: user: (u:) ip: group: (g:) tag: (t:) atag: (a:) os: amt: desc: wsc:ok/noav/noupdate/nofirewall/any connectivity: (c:) - Prefix with ! to negate, e.g. !tag:abc - Separate terms with `,`, `or`, or `and`: `device1,device2` or `device1 or device2` = OR; `device1 and device2` = AND; prefix with `!` to exclude, e.g. `u:user1 and !g:group1`."/>&nbsp;
                             <span id=SearchInputClearButton style="display:none;position:relative"><img src="images/x16.png" type="button" onclick="clearDeviceSearch()" style="position:absolute;cursor:pointer;left:-18px;top:-8px" srcset="images/x32.png 2x"/></span>
@@ -786,7 +790,7 @@
                             <span id=connectbutton1rspan><input type=button id=connectbutton1r cmenu="altPortContextMenu" value="RDP Connect" title="Connect using RDP" onclick=askRdpCredentials() onkeypress="return false" onkeydown="return false" disabled="disabled" /></span>
                             <span id=connectbutton1hspan><input type=button id=connectbutton1h value="HW Connect" title="Connect using hardware KVM" onclick=connectDesktop(event,2) onkeypress="return false" onkeydown="return false" disabled="disabled" /></span>
                             <span id=disconnectbutton1span><input type=button id=disconnectbutton1 cmenu="deskDisconnectButton" value="Disconnect" onclick=connectDesktop(event,0) onkeypress="return false" onkeydown="return false" /></span>
-                            <span id="deskstatus" style="line-height:22px">Disconnected</span><span id="deskmetadata"></span>
+                            <span id="deskstatus" style="line-height:22px">Disconnected</span><span id="deskmetadata"></span><span id="desktags" style="line-height:22px;margin-left:6px;font-size:small"></span>
                         </div>
                     </div>
                     <div id=deskarea3x>
@@ -838,6 +842,7 @@
                             <span id=DeskRecordButton cmenu=deskPlayerContextMenu title="Record remote desktop session to file" style="display:none"><img class="desktopButtons" id=DeskRecordButtonImage src='images/icon-film.png' onclick=deskRecordSession() height=16 width=16 /></span>
                             <span id=DeskClipboardInButton title="Download remote clipboard to local clipboard" style="display:none"><img class="desktopButtons" id=DeskClipboardInButtonImage src='images/icon-clipboard-in.png' onclick=deskClipboardInFunction() height=16 width=16 /></span>
                             <span id=DeskClipboardOutButton title="Upload local clipboard to remote device"><img class="desktopButtons" id=DeskClipboardOutButtonImage src='images/icon-clipboard-out.png' onclick=deskClipboardOutFunction() height=16 width=16 /></span>
+                            <span id=DeskRemoteDownloadButton title="Download the file(s) highlighted in Explorer, or whose path is on the remote clipboard" style="display:none"><img class="desktopButtons" id=DeskRemoteDownloadButtonImage src='images/icon-download.png' onclick=deskRemoteDownloadFunction() height=16 width=16 /></span>
                             <span id=DeskRefreshButton title="Refresh the desktop"><img class="desktopButtons" id=DeskRefreshButtonImage src='images/icon-refresh.png' onclick=deskRefreshFunction() height=16 width=16 /></span>
                             <span id=DeskInputLockedButton title="Remote input is locked"><img class="desktopButtons" id=DeskInputLockedButtonImage src='images/icon-keylock-red.png' onclick=deskInputLockFunction(0) height=16 width=16 /></span>
                             <span id=DeskInputUnLockedButton title="Remote input is unlocked"><img class="desktopButtons" id=DeskInputUnLockedButtonImage src='images/icon-keylock.png' onclick=deskInputLockFunction(1) height=16 width=16 /></span>
@@ -933,6 +938,7 @@
                     <tr>
                         <td class="areaHead" style="line-height:22px">
                             <div class="toright2">
+                                <input id=p13CommanderButton type=button title="Dual pane file manager. Copy files between this computer and the device, or between two folders on the device." value="Commander" onclick=p13toggleCommander() />
                                 <input id="filesActionsBtn" type=button title="Perform power actions on the device" value=Actions onclick=deviceActionFunction() />
                                 <div id="filesRecordIcon" class='deskareaicon' title="Server is recording this session" style="display:none;background-color:red;width:12px;height:12px;border-radius:6px;margin-top:5px;margin-left:5px"></div>
                                 <div id="filesCustomUpperRight" style="float:left;margin-right:6px"></div>
@@ -982,7 +988,7 @@
                                     <option value=20 title=MB>Megabytes</option>
                                     <option value=30 title=GB>Gigabyte</option>
                                 </select>
-                                <select id=p13sortdropdown onchange=p13updateFiles()>
+                                <select id=p13sortdropdown onchange=p13sortChanged()>
                                     <option value=1 selected="selected">Sort by name</option>
                                     <option value=2>Sort by size</option>
                                     <option value=3>Sort by date</option>
@@ -990,6 +996,7 @@
                                     <option value=5>Descend by size</option>
                                     <option value=6>Descend by date</option>
                                 </select>
+                                <img style="cursor:pointer;vertical-align:middle;margin-left:4px" id=p13FilesSettings src="images/icon-gear.png" width=16 height=16 title="Files settings" onclick="p13showFilesSettings()" />
                             </div>
                             <div>&nbsp;&nbsp;<span id="p13currentpath"></span></div>
                         </td>
@@ -1001,6 +1008,7 @@
                     <div id="p13bigfail" style="display:none"><b>&#10007;</b></div>
                     <span id="p13files"></span>
                 </div>
+                <div id="p13commander" style="display:none"></div>
                 <table id="p13toolbarBottom" cellpadding=0 cellspacing=0>
                     <tr><td class=style6>&nbsp;<span id="p13bottomstatus"></span></td></tr>
                 </table>
@@ -1537,6 +1545,26 @@
                                 <label style="display:block" id="d7deskAutoLockLabel"><input type="checkbox" id="d7deskAutoLock" />Lock on Disconnect</label>
                             </div>
                         </div>
+                        <div id="d7deskRemotePrintDiv">
+                            <div>Remote Printing</div>
+                            <select id="d7deskRemotePrint" title="Install a printer on the remote device, documents printed to it are downloaded by this browser">
+                                <option value="">Disabled</option>
+                                <option value="pdf">Download as PDF</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div>Dropped files go to</div>
+                            <select id="d7dropfolder" onchange="d7dropFolderChanged()">
+                                <option value="auto">Folder under the mouse</option>
+                                <option value="downloads">Downloads</option>
+                                <option value="desktop">Desktop</option>
+                                <option value="custom">Custom folder</option>
+                            </select>
+                        </div>
+                        <div id="d7dropcustomdiv" style="display:none">
+                            <div>Custom folder on the remote device</div>
+                            <input id="d7dropcustom" type="text" style="width:100%;box-sizing:border-box" placeholder="C:\Users\Public\Downloads" />
+                        </div>
                     </div>
                     <div id="d7amtkvm" class="tabcontent">
                         <!--<h4>Intel&reg; AMT Hardware KVM</h4>-->
@@ -1626,7 +1654,7 @@
         var autoReconnect = true;
         var powerStatetable = ['', "Powered", "Sleep", "Sleep", "Sleep", "Hibernating", "Power off", "Present"];
         var StatusStrs = ["Disconnected", "Connecting...", "Setup...", "Connected", "Intel&reg; AMT Connected"];
-        var agentsStr = ["Unknown", "Windows 32bit console", "Windows 64bit console", "Windows 32bit service", "Windows 64bit service", "Linux 32bit", "Linux 64bit", "MIPS", "XENx86", "Android", "Linux ARM", "macOS x86-32bit", "Android x86", "PogoPlug ARM", "Android", "Linux Poky x86-32bit", "macOS x86-64bit", "ChromeOS", "Linux Poky x86-64bit", "Linux NoKVM x86-32bit", "Linux NoKVM x86-64bit", "Windows MinCore console", "Windows MinCore service", "NodeJS", "ARM-Linaro", "ARMv6l / ARMv7l", "ARMv8 64bit", "ARMv6l / ARMv7l / NoKVM", "MIPS24KC (OpenWRT)", "Apple Silicon", "FreeBSD x86-64", "Unknown", "Linux ARM 64 bit", "Alpine Linux x86 64 Bit (MUSL)", "Assistant (Windows)", "Armada370 - ARM32/HF (libc/2.26)", "OpenWRT x86-64", "OpenBSD x86-64", "Unknown", "Unknown", "MIPSEL24KC (OpenWRT)", "ARMADA/CORTEX-A53/MUSL (OpenWRT)", "Windows ARM 64bit console", "Windows ARM 64bit service", "ARMVIRT32 (OpenWRT)", "RISC-V x86-64"];
+        var agentsStr = ["Unknown", "Windows 32bit console", "Windows 64bit console", "Windows 32bit service", "Windows 64bit service", "Linux 32bit", "Linux 64bit", "MIPS", "XENx86", "Android", "Linux ARM", "macOS x86-32bit", "Android x86", "PogoPlug ARM", "Android", "Linux Poky x86-32bit", "macOS x86-64bit", "ChromeOS", "Linux Poky x86-64bit", "Linux NoKVM x86-32bit", "Linux NoKVM x86-64bit", "Windows MinCore console", "Windows MinCore service", "NodeJS", "ARM-Linaro", "ARMv6l / ARMv7l", "ARMv8 64bit", "ARMv6l / ARMv7l / NoKVM", "MIPS24KC (OpenWRT)", "Apple Silicon", "FreeBSD x86-64", "Unknown", "Linux ARM 64 bit", "Alpine Linux x86 64 Bit (MUSL)", "Assistant (Windows)", "Armada370 - ARM32/HF (libc/2.26)", "OpenWRT x86-64", "OpenBSD x86-64", "Unknown", "Unknown", "MIPSEL24KC (OpenWRT)", "ARMADA/CORTEX-A53/MUSL (OpenWRT)", "Windows ARM 64bit console", "Windows ARM 64bit service", "ARMVIRT32 (OpenWRT)", "RISC-V x86-64", "Apple iOS"];
         var agentsStrNoAgent = ['', '', '', '', "Windows", '', "Linux", '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', "Apple"];
         var domainStates = ["None", "Azure AD", "On-Premises AD", "Hybrid AD", "Microsoft Account"];
         var sort = 0;
@@ -1698,6 +1726,10 @@
         var goBackStack = [];
         var CollapsedGroups = {};
         var collapseGroups = '{{{collapseGroups}}}';
+        var keepSessions = { max: 0 };
+        try { keepSessions = JSON.parse(decodeURIComponent('{{{keepRemoteSessions}}}')); } catch (ex) { }
+        var activeSessionsPanel = null;
+        try { activeSessionsPanel = JSON.parse(decodeURIComponent('{{{activeSessionsPanel}}}')); } catch (ex) { }
         try { CollapsedGroups = JSON.parse(getstore('_collapse', '{}')); } catch(ex) {}
         var deviceViewSettings = {};
         try { deviceViewSettings = JSON.parse(getstore('_deviceViewSettings', '{}')); } catch(ex) {}
@@ -1854,9 +1886,15 @@
             meshserver.trace = args.trace;
             meshserver.Start();
 
+            // Mass deployment of files and commands
+            MeshDeploy.init({ send: function (cmd) { meshserver.send(cmd); }, getNode: getNodeFromId, isWindows: isWindowsNode, getRights: GetNodeRights, authCookie: function () { return authCookie; }, gotoDevice: function (nodeid) { gotoDevice(nodeid, 10); }, onRunningChange: updateMassDeployButton });
+            Q('xdevices').addEventListener('dragover', function (e) { if ((getCheckedDevices().length > 0) && e.dataTransfer && (Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0)) { e.preventDefault(); } });
+            Q('xdevices').addEventListener('drop', function (e) { if ((getCheckedDevices().length > 0) && e.dataTransfer && (e.dataTransfer.files.length > 0)) { e.preventDefault(); openMassDeploy(e.dataTransfer.files); } });
+
             // Setup page controls
             Q('sortselect').selectedIndex = sort = getstore('sort', 0);
             Q('sizeselect').selectedIndex = getstore('viewsize', 1);
+            p13applySortSetting();
             Q('KvmSearchInput').value = Q('SearchInput').value = getstore('_search', '');
             showRealNames = (getstore('showRealNames', 0) == 1);
             Q('RealNameCheckBox').checked = showRealNames;
@@ -1887,6 +1925,7 @@
             Q('p13filetable').addEventListener('drop', p13fileDragDrop, false);
             Q('p13filetable').addEventListener('dragover', p13fileDragOver, false);
             Q('p13filetable').addEventListener('dragleave', p13fileDragLeave, false);
+            p13setupCommander();
 
             // Timeline update interval
             setInterval(updateDeviceTimeline, 120000); // Check every 2 minutes
@@ -2360,6 +2399,7 @@
             } else if (state == 2) {
                 // Fetch list of meshes, nodes, files
                 meshserver.send({ action: 'usergroups' });
+                MeshDeploy.refresh();
                 meshserver.send({ action: 'meshes' });
                 deviceServerFilter = getDeviceServerFilter();
                 meshserver.send({ action: 'nodes', id: '{{currentNode}}', skip: (devicePagingState == null) ? 0 : devicePagingState.skip, filter: deviceServerFilter });
@@ -2570,6 +2610,7 @@
                     files.Stop();
                     files = null;
                 }
+                stopParkedSessions(); // Disconnect the sessions kept in the background too
                 if (serverinfo.logoutonidlesessiontimeout) {
                     if (urlargs.key) { window.location.href = 'logout?key=' + urlargs.key; }
 					else { window.location.href = 'logout'; }
@@ -2598,6 +2639,7 @@
 
         function onMessage(server, message) {
             switch (message.action) {
+                case 'meshdeploy': { MeshDeploy.onMessage(message); break; }
                 case 'trace': {
                     serverTrace.unshift(message);
                     displayServerTrace();
@@ -2758,6 +2800,7 @@
                 }
                 case 'files': {
                     filetree = setupBackPointers(message.filetree);
+                    if (fileCommander != null) { fileCommander.serverFilesChanged(); }
                     updateFiles();
                     d3updatefiles();
                     break;
@@ -2877,6 +2920,11 @@
                     mainUpdate(4);
 					break;
                 }
+                case 'remotedownloadselection': {
+                    // The server could not ask the agent for the Remote Download selection (access denied, agent not connected...)
+                    if (message.nodeid == deskRemoteDownloadNodeId) { deskRemoteDownloadGotReply(message.method, null); }
+                    break;
+                }
                 case 'msg': {
                     // Check if this is a message from a node
                     if (message.nodeid != null) {
@@ -2908,9 +2956,15 @@
                                 showDeskToolsServices(message);
                             } else if (message.type === 'service') {
                                 showServiceDetailsDialog(message);
+                            } else if ((message.type === 'remotedownloadselection') && (message.nodeid == deskRemoteDownloadNodeId)) {
+                                deskRemoteDownloadGotReply('native', message.value); // Remote Download button, Explorer selection read with native calls
+                            } else if ((message.type === 'runcommands') && (message.responseid === 'remotedownloadselection') && (message.nodeid == deskRemoteDownloadNodeId)) {
+                                deskRemoteDownloadGotReply('powershell', message.result); // Remote Download button, Explorer selection read with PowerShell
                             } else if ((message.type === 'getclip') && (currentNode != null) && (currentNode._id == message.nodeid)) {
                                 if ((message.tag == 1) && (xxdialogTag === 'clipboard')) {
                                     Q('d2clipText').value = message.data; // Put remote clipboard data into dialog box
+                                } else if (message.tag === 4) {
+                                    deskRemoteDownloadGotClipboard(message.data); // Remote Download button
                                 } else if ((message.tag === 2) || (message.tag === 3)) {
                                     // tag 2 = manual clipboard-in button, tag 3 = auto-clipboard poll
                                     if ((navigator.clipboard != null) && (message.data != deskLastClipboardReceived) && document.hasFocus()) {
@@ -2919,6 +2973,8 @@
                                         navigator.clipboard.writeText(message.data).then(function() { }).catch(function(err) { });
                                     }
                                 }
+                            } else if (message.type === 'remoteprint') {
+                                deskRemotePrintMessage(nodes[index], message);
                             } else if ((message.type === 'setclip') && (xxdialogTag === 'clipboard') && (currentNode != null) && (currentNode._id == message.nodeid)) {
                                 // Display success/fail on the clipboard dialog box.
                                 QH('dlgClipStatus', message.success ? '<span style=color:green>' + "Success" + '</span>' : '<span style=color:red>' + "Failed" + '</span>')
@@ -3156,6 +3212,10 @@
                             Q('d4editorarea').setAttribute('readonly','readonly');
                         }
                     }
+                    break;
+                }
+                case 'autotagconfig': {
+                    autoTagsResponse(message);
                     break;
                 }
                 case 'serverconsole': {
@@ -3446,6 +3506,7 @@
                     if (message.event.noact) break; // Take no action on this event
 
                     switch (message.event.action) {
+                        case 'meshdeploy': { MeshDeploy.onEvent(message.event); break; }
                         case 'serverinfochange': {
                             if (message.event.lock2factor != null) { serverinfo.lock2factor = message.event.lock2factor; updateSelf(); updateSiteAdmin(); }
                             break;
@@ -3494,6 +3555,7 @@
                                     if ((webstate.sort != null) && (webstate.sort != oldSort)) { document.getElementById('sortselect').selectedIndex = sort = parseInt(webstate.sort); mainUpdate(6); }
                                     if ((webstate.loctag != null) && (webstate.loctag != oldLoctag)) { if (webstate.loctag != null) { args.locale = webstate.loctag; } else { delete args.locale; } mainUpdate(0xFFFFFFFF); }
                                     if ((webstate.nightMode != null) && (webstate.nightMode != oldNightMode)) { putstore('nightMode', webstate.nightMode); setNightMode(); }
+                                    if ((webstate.activeSessionsScope != null) || (webstate.activeSessionsCollapsed != null)) { updateActiveSessionsPanel(); }
                                     if ((webstate.footerBar != null) && (webstate.footerBar != oldFooterBar)) { footerBar = (webstate.footerBar == '1'); QS('container')['grid-template-rows'] = null; QS('container')['-ms-grid-rows'] = null; adjustPanels(); }
                                     if ((webstate.stars != null) && (webstate.stars != JSON.stringify(stars))) {
                                         stars = JSON.parse(webstate.stars);
@@ -3642,6 +3704,7 @@
                                 if (message.event.invite != null) { meshes[message.event.meshid].invite = message.event.invite; } else { delete meshes[message.event.meshid].invite; }
                                 if (message.event.expireDevs != null) { if (message.event.expireDevs > 0) { meshes[message.event.meshid].expireDevs = message.event.expireDevs; } else { delete meshes[message.event.meshid].expireDevs; } }
                                 if (message.event.relayid != null) { meshes[message.event.meshid].relayid = message.event.relayid; }
+                                if ('autotagcfg' in message.event) { if (message.event.autotagcfg == null) { delete meshes[message.event.meshid].autotagcfg; } else { meshes[message.event.meshid].autotagcfg = message.event.autotagcfg; } }
 
                                 // Check if we lost rights to this mesh in this change.
                                 if (IsMeshViewable(message.event.meshid) == false) {
@@ -3747,6 +3810,12 @@
                                 node.wifiloc = message.event.node.wifiloc;
                                 node.gpsloc = message.event.node.gpsloc;
                                 node.tags = message.event.node.tags;
+                                node.tagcolors = message.event.node.tagcolors;
+                                node.desktoptags = message.event.node.desktoptags;
+                                node.autotags = message.event.node.autotags;
+                                node.autotagcfg = message.event.node.autotagcfg;
+                                node.tagtemplates = message.event.node.tagtemplates;
+                                if (currentNode == node) { updateDeskTags(); }
                                 node.ssh = message.event.node.ssh;
                                 node.rdp = message.event.node.rdp;
                                 node.userloc = message.event.node.userloc;
@@ -3756,6 +3825,8 @@
                                 node.httpport = message.event.node.httpport;
                                 node.httpsport = message.event.node.httpsport;
                                 node.consent = message.event.node.consent;
+                                node.filecommander = message.event.node.filecommander;
+                                if ((fileCommander != null) && (filesNode != null) && (filesNode._id == node._id)) { fileCommander.refreshLocations(); }
                                 node.pmt = message.event.node.pmt;
                                 if (message.event.node.links != null) { node.links = message.event.node.links; } else { delete node.links; }
                                 if (message.event.node.agent != null) {
@@ -3785,6 +3856,7 @@
                                 if (message.event.node.wsc != null) { node.wsc = message.event.node.wsc; }
                                 if (message.event.node.pr != null) { node.pr = message.event.node.pr; }
                                 if (message.event.node.defender != null) { node.defender = message.event.node.defender; }
+                                if (message.event.node.winact != null) { node.winact = message.event.node.winact; }
                                 if (message.event.node.volumes != null) { node.volumes = message.event.node.volumes; }
                                 node.namel = node.name.toLowerCase();
                                 if (node.rname) { node.rnamel = node.rname.toLowerCase(); } else { node.rnamel = node.namel; }
@@ -3912,7 +3984,7 @@
                                 if ((message.event.conn & 1) && currentNode && (currentNode._id == node._id) && (xxcurrentView == 18)) { loadInstalledApps(); }
 
                                 // Clear sesssion and battery information if needed
-                                if ((node.conn & 1) == 0) { delete node.sessions; }
+                                if ((node.conn & 1) == 0) { if (node.sessions != null) { delete node.sessions; updateActiveSessionsPanel(); } }
 
                                 // Web page update
                                 var filter = Q('DevFilterSelect').value;
@@ -4020,6 +4092,7 @@
                                 if (Object.keys(node.sessions).length == 0) { delete node.sessions; }
                             }
                             updateDeviceViewDevice(node);
+                            updateActiveSessionsPanel();
                             if ((currentNode != null) && (currentNode._id == message.event.nodeid)) { gotoDevice(currentNode._id, xxcurrentView, true); }
 
                             // If we are looking at the sessions dialog box for this device now, update it
@@ -4914,7 +4987,9 @@
                 }
                 r += '</div><br/>';
 
+                if (view < 3) { r = getActiveSessionsPanelContainer() + r; } // Active sessions panel above all device groups
                 QH('xdevices', r);
+                updateActiveSessionsPanel();
                 deviceHeaderSet();
 
                 for (var i in deviceHeaders) { QH(i, deviceHeaders[i]); }
@@ -5184,7 +5259,7 @@
                     var groupingTags = '';
                     if (node.tags != null) { 
                         for (var i in node.tags) {
-                            groupingTags += '<span class=tagSpan>' + EscapeHtml(node.tags[i]) + '</span> ';
+                            groupingTags += deviceTagHtml(node, node.tags[i]) + ' ';
                         }
                     }
                     r += '<span style=line-height:20px>' + groupingTags + '</span>';
@@ -5261,7 +5336,7 @@
             var x = '', meshrights = GetNodeRights(node);
 
             // RDP link, show this link only of the remote machine is Windows.
-            if ((((node.conn & 1) != 0) || (node.mtype == 3)) && (node.agent) && ((meshrights & 8) != 0) && (node.agent.id != 14)) {
+            if ((((node.conn & 1) != 0) || (node.mtype == 3)) && (node.agent) && ((meshrights & 8) != 0) && ((node.agent.id != 14 && node.agent.id != 46))) {
                 if (webRelayPort != 0) {
                     x += '<a href=# onclick=p10WebRouter("' + node._id + '",1,' + (node.httpport ? node.httpport : 80) + ')>' + "HTTP" + ((node.httpport && (node.httpport != 80)) ? '/' + node.httpport : '') + '</a>&nbsp;';
                     x += '<a href=# onclick=p10WebRouter("' + node._id + '",2,' + (node.httpsport ? node.httpsport : 443) + ')>' + "HTTPS" + ((node.httspport && (node.httpsport != 443)) ? '/' + node.httpsport : '') + '</a>&nbsp;';
@@ -6194,6 +6269,7 @@
                 if ((rights & 64) && ((added & 8) == 0)) { added |= 8; addedOptions.push({ v: 100, name: "Wake-up devices" }); }
                 if ((rights & 262144) && ((added & 4) == 0)) { added |= 4; addedOptions.push({ v: 4, name: "Sleep devices" }); addedOptions.push({ v: 3, name: "Reset devices" }); addedOptions.push({ v: 2, name: "Power off devices" }); }
                 if ((rights & 131072) && ((added & 16) == 0)) { added |= 16; addedOptions.push({ v: 106, name: "Run commands" }); }
+                if ((node.agent != null) && ((rights & 24) == 24) && ((added & 1024) == 0)) { added |= 1024; addedOptions.push({ v: 113, name: "Run agent console commands" }); }
                 if ((rights & 16384) && ((added & 32) == 0)) { added |= 32; addedOptions.push({ v: 108, name: "Device notification" }); }
                 if ((rights & 4) && ((added & 64) == 0)) { added |= 64; addedOptions.push({ v: 107, name: "Edit tags" }); }
                 if ((rights & 8) && ((added & 256) == 0)) { added |= 256; addedOptions.push({ v: 109, name: "Upload files" }); }
@@ -6213,6 +6289,15 @@
             x += addHtmlValue("Operation", '<select id=d2groupop>' + addedOptionsStr + '</select>');
             setDialogMode(2, "Group Action", 3, groupActionFunctionEx, x);
         }
+
+        // Open the mass deployment dialog for the checked devices, or the deployment activity if no devices are checked
+        function openMassDeploy(files) {
+            if (xxdialogMode) return;
+            if ((features & 0x00040000) && (count2factoraAuths() == 0)) { setDialogMode(2, "Account Security", 1, null, "Unable to access this feature until two-factor authentication is enabled. This is required for extra security. Go to the \"My Account\" tab and look at the \"Account Security\" section."); return; }
+            var nodeids = getCheckedDevices();
+            if ((nodeids.length == 0) && (files == null)) { MeshDeploy.openActivity(); } else { MeshDeploy.open(nodeids, files); }
+        }
+        function updateMassDeployButton(count) { if (Q('MassDeployButton')) { Q('MassDeployButton').value = (count > 0) ? format("Deploy ({0})", count) : "Deploy"; } }
 
         // Get the list of checked devices
         function getCheckedDevices() { return Object.keys(checkedNodeids); }
@@ -6262,6 +6347,9 @@
                 p2downloadDeviceInfo();
             } else if (op == 106) {
                 // Run commands
+                openMassDeploy();
+            } else if (op == 113) {
+                // Run agent console commands
                 d2runCommandDialog({ nodeids: getCheckedDevices(), title: "Run commands on selected devices.", func: uncheckAllDevices });
             } else if (op == 107) {
                 // Edit tags
@@ -6295,18 +6383,7 @@
                 Q('d2notifyMsg').focus();
             } else if (op == 109) {
                 // Upload files
-                var wintype = false, linuxtype = false, chkNodeIds = getCheckedDevices();
-                for (var i in chkNodeIds) { var n = getNodeFromId(chkNodeIds[i]); if (n.agent) { if (isWindowsNode(n)) { wintype = true; } else { linuxtype = true; } } }
-                var x = "Upload selected files to all selected devices" + '<br /><br />';
-                x += '<form method=post enctype=multipart/form-data action=uploadfilebatch.ashx target=fileUploadFrame>';
-                x += '<input type=hidden name=authCookie value=' + authCookie + ' /><input type=hidden name=nodeIds value=' + chkNodeIds.join(',') + ' /><input type=submit id=d2batchUploadSubmit style=display:none />';
-                x += '<input type=file name=files id=d2uploadinput style=width:100% multiple=multiple onchange="d2batchUploadValidate()" /><br /><br />';
-                if (wintype) { x += addHtmlValue("Windows Path", '<input style=width:250px type=text onchange="d2batchUploadValidate()" onkeyup="d2batchUploadValidate()" name=winpath id=d2winuploadpath placeholder="C:\\temp" value="" />'); }
-                if (linuxtype) { x += addHtmlValue("Linux Path", '<input style=width:250px type=text onchange="d2batchUploadValidate()" onkeyup="d2batchUploadValidate()" name=linuxpath id=d2linuxuploadpath placeholder="/tmp" value="" />'); }
-                x += '<br /><label><input type=checkbox name=createFolder />' + "Create folder if it does not exists?" + '</label><br />';
-                x += '<label><input type=checkbox name=overwriteFiles />' + "Overwrite if file exists?" + '</label></form>';
-                setDialogMode(2, "Batch File Upload", 3, d2batchUploadValidateOk, x);
-                d2batchUploadValidate();
+                openMassDeploy();
             } else if (op == 110) {
                 // Force agent update
                 var x = "Force agent update on selected devices?" + '<br /><br />';
@@ -6591,7 +6668,7 @@
         function onConsoleFocus(x) { consoleFocus = x; }
 
        function parseSearchAndInput(x) {
-            var s = x.split(' ' + "and" + ' '), r = null;
+            var s = x.split(new RegExp('\\s+' + "and" + '\\s+')), r = null;
             for (var i in s) {
                 var r2 = getDevicesThatMatchFilter(s[i]);
                 if (r == null) { r = r2; } else { var r3 = []; for (var j in r2) { if (r.indexOf(r2[j]) >= 0) { r3.push(r2[j]); } } r = r3; }
@@ -6603,7 +6680,7 @@
             if (x == '') { return parseSearchAndInput(x); } // Empty search, return all devices.
             var parts = x.split(','), r = null; // Comma = OR, each part keeps its own prefix (u:, g:, t:, etc.)
             for (var p in parts) {
-                var s = parts[p].split(' ' + "or" + ' ');
+                var s = parts[p].split(new RegExp('\\s+' + "or" + '\\s+'));
                 for (var i in s) {
                     var trimmed = s[i].trim();
                     if (trimmed == '') { continue; } // Skip empty pieces from stray/extra commas
@@ -6615,9 +6692,34 @@
             return r;
         }
 
+        // Device name matcher: the search is split into words on spaces and symbols, a name matches when it contains all the words in any order.
+        // So "gulf orange" and "gulf - orange" both match "The Gulf - Orange Beach". If the search has no words (only symbols), it is matched as typed.
+        // Case and accents are ignored ("cafe" matches "Café") and a word also matches across symbols in the name ("ak201" matches "AK-201").
+        var deviceSearchSeparators = /[\s!-\/:-@\[-`{-~¡-¿×÷‐-‧‰-⁞　-〿！-／：-＠]+/g;
+        function normalizeDeviceSearchText(x) { x = x.toLowerCase(); if (x.normalize) { x = x.normalize('NFD').replace(/[̀-ͯ]/g, ''); } return x; }
+        function getDeviceNameMatcher(x) {
+            x = normalizeDeviceSearchText(x);
+            var words = x.split(deviceSearchSeparators).filter(function (w) { return w != ''; });
+            if (words.length == 0) { words = [x]; }
+            return {
+                test: function (name) {
+                    if (name == null) return false;
+                    name = normalizeDeviceSearchText(name);
+                    var compactName = null;
+                    for (var i in words) {
+                        if (name.indexOf(words[i]) >= 0) continue;
+                        if (compactName == null) { compactName = name.replace(deviceSearchSeparators, ''); }
+                        if (compactName.indexOf(words[i]) < 0) return false;
+                    }
+                    return true;
+                }
+            };
+        }
+
         function getDevicesThatMatchFilter(x) {
+            x = x.trim();
             var negate = x.startsWith('!');
-            if (negate) x = x.substring(1);
+            if (negate) x = x.substring(1).trim();
             var r = [];
             var userSearch = null, ipSearch = null, groupSearch = null, tagSearch = null, agentTagSearch = null, wscSearch = null, osSearch = null, amtSearch = null, descSearch = null, connectivitySearch = null;
             if (x.startsWith('user:'.toLowerCase())) { userSearch = x.substring('user:'.length); }
@@ -6639,6 +6741,15 @@
             else if (x == 'wsc:noupdate') { wscSearch = 3; }
             else if (x == 'wsc:nofirewall') { wscSearch = 4; }
             else if (x == 'wsc:any') { wscSearch = 5; }
+            if (userSearch != null) { userSearch = userSearch.trim(); }
+            if (ipSearch != null) { ipSearch = ipSearch.trim(); }
+            if (groupSearch != null) { groupSearch = groupSearch.trim(); }
+            if (tagSearch != null) { tagSearch = tagSearch.trim(); }
+            if (agentTagSearch != null) { agentTagSearch = agentTagSearch.trim(); }
+            if (osSearch != null) { osSearch = osSearch.trim(); }
+            if (amtSearch != null) { amtSearch = amtSearch.trim(); }
+            if (descSearch != null) { descSearch = descSearch.trim(); }
+            if (connectivitySearch != null) { connectivitySearch = connectivitySearch.trim(); }
 
             if (x == '') {
                 // No search
@@ -6648,32 +6759,38 @@
                 for (var d in nodes) { if ((nodes[d].ip != null) && (nodes[d].ip.toLowerCase().indexOf(ipSearch) >= 0)) { r.push(d); } }
             } else if (groupSearch != null) {
                 // Group filter
-                for (var d in nodes) { if (meshes[nodes[d].meshid].name.toLowerCase().indexOf(groupSearch) >= 0) { r.push(d); } }
+                var rx = getDeviceNameMatcher(groupSearch);
+                for (var d in nodes) { if (rx.test(meshes[nodes[d].meshid].name)) { r.push(d); } }
             } else if (tagSearch != null) {
                 // Tag filter
+                var rx = getDeviceNameMatcher(tagSearch);
                 for (var d in nodes) {
                     if ((nodes[d].tags == null) && (tagSearch == '')) { r.push(d); }
-                    else if (nodes[d].tags != null) { for (var j in nodes[d].tags) { if (nodes[d].tags[j].toLowerCase().indexOf(tagSearch) >= 0) { r.push(d); break; } }}
+                    else if (nodes[d].tags != null) { for (var j in nodes[d].tags) { if (rx.test(nodes[d].tags[j])) { r.push(d); break; } }}
                 }
             } else if (agentTagSearch != null) {
                 // Agent Tag filter
+                var rx = getDeviceNameMatcher(agentTagSearch);
                 for (var d in nodes) {
-                    if ((((nodes[d].agent != null) && (nodes[d].agent.tag == null)) && (agentTagSearch == '')) || ((nodes[d].agent != null) && (nodes[d].agent.tag != null) && (nodes[d].agent.tag.toLowerCase().indexOf(agentTagSearch) >= 0))) { r.push(d); };
+                    if ((((nodes[d].agent != null) && (nodes[d].agent.tag == null)) && (agentTagSearch == '')) || ((nodes[d].agent != null) && (nodes[d].agent.tag != null) && rx.test(nodes[d].agent.tag))) { r.push(d); };
                 }
             } else if (userSearch != null) {
                 // User search
+                var rx = getDeviceNameMatcher(userSearch);
                 for (var d in nodes) {
-                    if (nodes[d].users && nodes[d].users.length > 0) { for (var i in nodes[d].users) { if (nodes[d].users[i].toLowerCase().indexOf(userSearch) >= 0 || (nodes[d].upnusers && nodes[d].upnusers[i] && nodes[d].upnusers[i].toLowerCase().indexOf(userSearch) >= 0)) { r.push(d); } } }
+                    if (nodes[d].users && nodes[d].users.length > 0) { for (var i in nodes[d].users) { if (rx.test(nodes[d].users[i]) || (nodes[d].upnusers && rx.test(nodes[d].upnusers[i]))) { r.push(d); break; } } }
                 }
             } else if (osSearch != null) {
                 // OS search
-                for (var d in nodes) { if ((nodes[d].osdesc != null) && (nodes[d].osdesc.toLowerCase().indexOf(osSearch) >= 0)) { r.push(d); }; }
+                var rx = getDeviceNameMatcher(osSearch);
+                for (var d in nodes) { if (rx.test(nodes[d].osdesc)) { r.push(d); }; }
             } else if (amtSearch != null) {
                 // Intel AMT search
                 for (var d in nodes) { if ((nodes[d].intelamt != null) && ((amtSearch == '') || (nodes[d].intelamt.state == amtSearch))) { r.push(d); } }
             } else if (descSearch != null) {
                 // Device description search
-                for (var d in nodes) { if ((nodes[d].desc != null) && (nodes[d].desc != '') && ((descSearch == '') || (nodes[d].desc.toLowerCase().indexOf(descSearch) >= 0))) { r.push(d); } }
+                var rx = getDeviceNameMatcher(descSearch);
+                for (var d in nodes) { if ((nodes[d].desc != null) && (nodes[d].desc != '') && ((descSearch == '') || rx.test(nodes[d].desc))) { r.push(d); } }
             } else if (wscSearch != null) {
                 // Windows Security Center
                 for (var d in nodes) {
@@ -6719,7 +6836,7 @@
             } else {
                 // Device name search
                 try {
-                    var rs = x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), rx = new RegExp(rs); // In some cases (like +), this can throw an exception.
+                    var rx = getDeviceNameMatcher(x);
                       for (var d in nodes) {
                         if (features2 & 0x00008000) { // Both server and client names must match
                             if(features2 & 0x10000000){
@@ -7929,7 +8046,7 @@
                     var str = '';
                     if (node.agent.id <= agentsStr.length) { str = agentsStr[node.agent.id]; } else { str = agentsStr[0]; }
                     if (node.agent.ver != 0) { str += ' v' + node.agent.ver; }
-                    if (node.agent.id == 14) { str = EscapeHtml(node.agent.core); }
+                    if ((node.agent.id == 14 || node.agent.id == 46)) { str = EscapeHtml(node.agent.core); }
                     if ((node.agent.root === false) && ((node.conn & 1) != 0)) { str += ', ' + "Restricted"; }
                     x += addDeviceAttribute("Mesh Agent", str);
                 }
@@ -8026,6 +8143,13 @@
                     if (y.length > 0) x += addDeviceAttribute("Windows Defender", y.join(', '));
                 }
 
+                // Windows activation
+                if (node.winact && (node.winact.state != null)) {
+                    var y = '<span style=color:' + ((node.winact.activated === true) ? 'green' : 'red') + '>' + EscapeHtml(node.winact.state) + '</span>';
+                    if (node.winact.channel) { y += ' (' + EscapeHtml(node.winact.channel) + ')'; }
+                    x += addDeviceAttribute("Windows Activation", y);
+                }
+
                 // Pending Reboot
                 if (node.pr) {
                     var y = [];
@@ -8077,7 +8201,7 @@
                 if (node.idletime && node.idletime != -1) { x += addDeviceAttribute("Idle Time", printTimer(node.idletime)); }
 
                 // Display device user consent
-                if ((node.agent != null) && (node.agent.id != 14) && (node.mtype != 3)) {
+                if ((node.agent != null) && ((node.agent.id != 14 && node.agent.id != 46)) && (node.mtype != 3)) {
                     var meshFeatures = [];
                     var consent = 0;
                     if (node.consent) { consent = node.consent; }
@@ -8129,9 +8253,9 @@
 
                 // Node tags
                 var groupingTags = '<i>' + "None" + '</i>';
-                if (node.tags != null) { groupingTags = ''; for (var i in node.tags) { groupingTags += '<span class=tagSpan>' + EscapeHtml(node.tags[i]) + '</span> '; } }
+                if (node.tags != null) { groupingTags = ''; for (var i in node.tags) { groupingTags += deviceTagHtml(node, node.tags[i]) + ' '; } }
                 if ((meshrights & 4) != 0) {
-                    x += addDeviceAttribute("Tags", '<span onclick=showEditNodeValueDialog(3) style=line-height:26px;cursor:pointer>' + groupingTags + ' <img class=hoverButton src="images/link5.png" width=10 height=10 /></span>');
+                    x += addDeviceAttribute("Tags", '<span onclick=showEditNodeValueDialog(3) style=line-height:26px;cursor:pointer>' + groupingTags + ' <img class=hoverButton src="images/link5.png" width=10 height=10 /></span> <a href=# onclick="return showAutoTagsDialog(\'node\')" style=margin-left:8px;font-size:x-small title="' + ((node.autotagcfg != null) ? EscapeHtml(autoTagsSummary(node.autotagcfg)) : "Rules, collectors and colors for this device") + '">' + "Auto Tags" + ((node.autotagcfg != null) ? ' (' + EscapeHtml(autoTagsSummary(node.autotagcfg)) + ')' : '') + '</a>');
                 } else {
                     x += addDeviceAttribute("Tags", '<span style=line-height:26px>' + groupingTags + '</span>');
                 }
@@ -8223,9 +8347,9 @@
                 x += '</div><div class="p10html3left">';
                 if ((node.agent) && (node.mtype != 3) && ((meshrights & 1048576) != 0)) x += '<a href=# onclick=p10showNodeNetInfoDialog("' + node._id + '") title="' + "Show device network interface information" + '">' + "Interfaces" + '</a>&nbsp;';
                 if ((features & 0x00008000) && (xxmap != null)) x += '<a href=# onclick=p10showNodeLocationDialog("' + node._id + '") title="' + "Show device locations information" + '">' + "Location" + '</a>&nbsp;';
-                if ((node.agent == null) || ((node.agent.id != 14) && (node.agent.id != 34))) {
+                if ((node.agent == null) || (((node.agent.id != 14 && node.agent.id != 46)) && (node.agent.id != 34))) {
                     if ((userinfo.siteadmin == 0xFFFFFFFF) || ((userinfo.siteadmin & 128) == 0)) { // Check if we should view tools
-                        if ((terminalAccess) && ((meshrights & 8) != 0) && (node.agent != null) && (node.agent.id != 14)) x += '<a href=# onclick=p10showMeshCmdDialog(1,"' + node._id + '") title="' + "Traffic router used to connect to a device thru this server" + '.">' + "MeshCmd" + '</a>&nbsp;';
+                        if ((terminalAccess) && ((meshrights & 8) != 0) && (node.agent != null) && ((node.agent.id != 14 && node.agent.id != 46))) x += '<a href=# onclick=p10showMeshCmdDialog(1,"' + node._id + '") title="' + "Traffic router used to connect to a device thru this server" + '.">' + "MeshCmd" + '</a>&nbsp;';
                     }
                     if ((args.xterm === 0) && (node.agent) && ((node.agent.caps & 2) != 0) && ((meshrights & 8) != 0) && ((meshrights == 0xFFFFFFFF) || ((meshrights & 512) == 0))) { x += '<a href=# onclick=p10openxterm(event,"' + node._id + '") title="' + "Open XTerm terminal" + '">' + "XTerm" + '</a>&nbsp;'; }
 
@@ -8350,7 +8474,7 @@
                 QV('MainDevFiles', (node.agent != null) && (node.agent.caps != null) && ((node.agent.caps & 4) != 0) && (meshrights & 8) && fileAccess);
                 QV('MainDevRegistry', (node.agent != null) && isWindowsNode(node) && (meshrights & 8) && ((meshrights == 0xFFFFFFFF) || ((meshrights & 4194304) == 0)));
                 QV('MainDevInfo', (node.mtype < 3) && ((meshrights & 1048576) != 0));
-                QV('MainDevApps', (node.agent != null) && (meshrights & 8) && ((meshrights == 0xFFFFFFFF) || ((meshrights & 8388608) == 0)));
+                QV('MainDevApps', (node.agent != null) && (node.agent.id != 46) && (meshrights & 8) && ((meshrights == 0xFFFFFFFF) || ((meshrights & 8388608) == 0)));
                 QV('MainDevAmt', (node.intelamt != null) && ((node.intelamt.state == 2) || (node.conn & 2)) && (meshrights & 8) && amtAccess);
                 QV('MainDevConsole', (consoleRights && ((node.agent != null) && (node.agent.caps != null) && ((node.agent.caps & 8) != 0))) && (meshrights & 8));
                 QV('MainDevPlugins', false);
@@ -8779,6 +8903,185 @@
             }
         }
 
+        // Remote Download: download the file(s) highlighted in Windows Explorer. The server asks the agent for them, with native Windows
+        // calls if the user has the Agent Console right, or else with PowerShell if the user has the Run Commands right (see remotedownload.js).
+        // If nothing is highlighted, download the remote file(s) whose path is on the remote clipboard, and if there is none, ask for a path.
+        // On Windows, right-click the file and use "Copy as path" (or Ctrl+Shift+C), on Linux copy the file in the file manager.
+        var deskRemoteDownloadTimer = null;
+        var deskRemoteDownloadStep = null; // 'native', 'powershell' or 'clipboard' while waiting for the device
+        var deskRemoteDownloadFiles = null; // Files listed in the selection dialog
+        var deskRemoteDownloadNodeId = null; // Device the request was made for, replies for another device or view are dropped
+        var deskRemoteDownloadConfirm = false; // We don't know what is highlighted in Explorer, so don't download a path left on the clipboard without asking
+        function deskRemoteDownloadFunction() {
+            if (deskRemoteDownloadDialogOpen() || (desktop == null) || (desktop.State != 3) || (currentNode == null) || (deskRemoteDownloadStep != null)) return;
+            deskRemoteDownloadNodeId = currentNode._id;
+            deskRemoteDownloadConfirm = false;
+            deskRemoteDownloadQuery('native');
+        }
+
+        // Ask the server which files are highlighted in Explorer. Without the rights for this method, try the next one: native, PowerShell, clipboard.
+        function deskRemoteDownloadQuery(method) {
+            var rights = GetNodeRights(currentNode);
+            var allowed = isWindowsNode(currentNode) && ((method == 'native') ? ((rights & 24) == 24) : ((rights & 131072) != 0)); // Remote Control + Agent Console, or Run Commands
+            if (allowed == false) { if (method == 'native') { deskRemoteDownloadQuery('powershell'); } else { deskRemoteDownloadClipboard(); } return; }
+            deskRemoteDownloadWait(method, 20000, function () { deskRemoteDownloadFailed(method); }); // PowerShell takes a few seconds, or the agent may be busy running other commands
+            meshserver.send({ action: 'remotedownloadselection', nodeid: currentNode._id, method: method });
+        }
+
+        // The query could not run, try the next method
+        function deskRemoteDownloadFailed(method) {
+            deskRemoteDownloadConfirm = true;
+            if (method == 'native') { deskRemoteDownloadQuery('powershell'); } else { deskRemoteDownloadClipboard(); }
+        }
+
+        // Called with the agent's reply to deskRemoteDownloadQuery(), or null if the server could not run it
+        function deskRemoteDownloadGotReply(method, text) {
+            if ((deskRemoteDownloadDone(method) == false) || (deskRemoteDownloadActive() == false)) return;
+            if ((method == 'powershell') && (typeof text == 'string')) {
+                // PowerShell prints base64 JSON between markers, remove whatever else it printed, terminal escapes and line breaks
+                var parts = text.split('@@MESHRD@@');
+                text = null;
+                if (parts.length >= 3) { try { text = decodeURIComponent(escape(atob(parts[1].replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/[^A-Za-z0-9+\/=]/g, '')))); } catch (ex) { } }
+            }
+            var windows = null;
+            if (typeof text == 'string') { try { windows = JSON.parse(text); } catch (ex) { } }
+            if (windows == null) { deskRemoteDownloadFailed(method); return; }
+            deskRemoteDownloadGotWindows(Array.isArray(windows) ? windows : [windows]); // PowerShell writes a single window as an object
+        }
+
+        function deskRemoteDownloadClipboard() {
+            if ((features2 & 0x0800) != 0) { showDeskRemoteDownload(''); return; } // Getting the remote clipboard is not allowed, ask for a path
+            // The agent does not reply when the remote clipboard is empty, so ask for a path if nothing comes back.
+            deskRemoteDownloadWait('clipboard', 4000, function () { showDeskRemoteDownload(''); });
+            meshserver.send({ action: 'msg', type: 'getclip', nodeid: currentNode._id, tag: 4 });
+        }
+
+        // Wait for a reply from the device, and dim the button while waiting
+        function deskRemoteDownloadWait(step, timeout, func) {
+            deskRemoteDownloadStep = step;
+            deskRemoteDownloadTimer = setTimeout(function () { deskRemoteDownloadDone(); if (deskRemoteDownloadActive()) { func(); } }, timeout);
+            QS('DeskRemoteDownloadButton').opacity = 0.4;
+        }
+
+        // Returns true if we are still on the desktop of the device the request was made for
+        function deskRemoteDownloadActive() {
+            return (xxcurrentView == 11) && (desktop != null) && (desktop.State == 3) && (currentNode != null) && (currentNode._id == deskRemoteDownloadNodeId);
+        }
+
+        // Returns true if a dialog is open
+        function deskRemoteDownloadDialogOpen() { return (xxdialogMode ? true : false); }
+
+        // Open the Remote Download dialog, func is called when OK is clicked
+        function deskRemoteDownloadDialog(x, func) {
+            setDialogMode(2, "Remote Download", 3, func, x, 'remotedownload');
+        }
+
+        // Returns true if we were waiting for this step
+        function deskRemoteDownloadDone(step) {
+            if ((step != null) && (deskRemoteDownloadStep != step)) return false;
+            if (deskRemoteDownloadTimer != null) { clearTimeout(deskRemoteDownloadTimer); deskRemoteDownloadTimer = null; }
+            deskRemoteDownloadStep = null;
+            QS('DeskRemoteDownloadButton').opacity = null;
+            return true;
+        }
+
+        function deskRemoteDownloadGotClipboard(text) {
+            if ((deskRemoteDownloadDone('clipboard') == false) || (deskRemoteDownloadActive() == false)) return;
+            var paths = deskRemoteDownloadParsePaths(text);
+            if ((paths.length > 0) && (deskRemoteDownloadConfirm == false)) { deskRemoteDownloadPaths(paths); return; }
+            showDeskRemoteDownload(paths.join('\n'));
+        }
+
+        // Download the files highlighted in Explorer, windows is a list of { f: folder, s: [paths], fg: foreground window }
+        function deskRemoteDownloadGotWindows(windows) {
+            var groups = [], foregroundGroups = [];
+            for (var i in windows) {
+                if ((windows[i] == null) || (windows[i].s == null)) continue;
+                var selected = Array.isArray(windows[i].s) ? windows[i].s : [windows[i].s], files = [];
+                for (var j in selected) { var path = deskRemoteDownloadParsePaths(selected[j]); if (path.length == 1) { files.push(path[0]); } }
+                if (files.length == 0) continue;
+                var group = { folder: windows[i].f ? windows[i].f : files[0].substring(0, files[0].lastIndexOf('/')), files: files };
+                groups.push(group);
+                if (windows[i].fg === true) { foregroundGroups.push(group); }
+            }
+            if (foregroundGroups.length > 0) { groups = foregroundGroups; } // Prefer the Explorer window the remote user is looking at
+            if (groups.length == 0) { deskRemoteDownloadConfirm = true; deskRemoteDownloadClipboard(); return; } // Nothing highlighted, try the clipboard but ask first
+            if (groups.length == 1) { deskRemoteDownloadPaths(groups[0].files); return; } // Files highlighted in one Explorer window, download them
+            if (deskRemoteDownloadDialogOpen()) return;
+
+            // Files are highlighted in more than one Explorer window, ask which ones to download
+            deskRemoteDownloadFiles = [];
+            var x = '<div style=margin-bottom:4px>' + "Files are highlighted in more than one Explorer window. Select the files to download." + '</div><div style="max-height:260px;overflow-y:auto">';
+            for (var i in groups) {
+                x += '<div style="font-weight:bold;margin-top:4px">' + EscapeHtml(groups[i].folder ? groups[i].folder : '') + '</div>';
+                for (var j in groups[i].files) {
+                    x += '<label style=display:block><input type=checkbox class=d2remoteDownloadFile value=' + deskRemoteDownloadFiles.length + ' checked onchange=deskRemoteDownloadSelectValidate()> ' + EscapeHtml(groups[i].files[j].split('/').pop()) + '</label>';
+                    deskRemoteDownloadFiles.push(groups[i].files[j]);
+                }
+            }
+            x += '</div>';
+            deskRemoteDownloadDialog(x, deskRemoteDownloadSelectEx);
+            deskRemoteDownloadSelectValidate();
+        }
+
+        function deskRemoteDownloadSelected() {
+            var paths = [], checkboxes = document.getElementsByClassName('d2remoteDownloadFile');
+            for (var i = 0; i < checkboxes.length; i++) { if (checkboxes[i].checked) { paths.push(deskRemoteDownloadFiles[parseInt(checkboxes[i].value)]); } }
+            return paths;
+        }
+        function deskRemoteDownloadSelectValidate() { QE('idx_dlgOkButton', deskRemoteDownloadSelected().length > 0); }
+        function deskRemoteDownloadSelectEx() { deskRemoteDownloadPaths(deskRemoteDownloadSelected()); deskRemoteDownloadFiles = null; }
+
+        // Return the list of remote file paths in this text, one per line, or an empty list if any line is not an absolute path.
+        // Accepts quoted paths ("Copy as path" on Windows) and file:// URLs (Linux file managers). Windows paths use / like the Files tab.
+        function deskRemoteDownloadParsePaths(text) {
+            var paths = [], windows = isWindowsNode(currentNode);
+            if ((typeof text != 'string') || (text.length > 32768)) return paths;
+            var lines = text.split(/\r?\n/);
+            for (var i in lines) {
+                var x = lines[i].trim();
+                if ((x == '') || (x == 'copy') || (x == 'cut') || (x.charAt(0) == '#')) continue; // Skip blank lines and the GNOME "copy" / "cut" header
+                if ((x.length > 1) && (x.charAt(0) == '"') && (x.charAt(x.length - 1) == '"')) { x = x.substring(1, x.length - 1); }
+                if (x.toLowerCase().startsWith('file://')) {
+                    x = x.substring(7);
+                    x = x.substring(x.indexOf('/')); // Remove the host name, if any
+                    try { x = decodeURIComponent(x); } catch (ex) { return []; }
+                    if (windows && /^\/[a-zA-Z]:\//.test(x)) { x = x.substring(1); }
+                }
+                if (windows) {
+                    x = x.split('\\').join('/');
+                    if ((/^[a-zA-Z]:\/./.test(x) == false) && (/^\/\/[^\/]+\/./.test(x) == false)) return []; // Drive or UNC path
+                } else {
+                    if ((x.length < 2) || (x.charAt(0) != '/')) return [];
+                }
+                if (x.charAt(x.length - 1) == '/') return []; // This is a folder
+                if (paths.indexOf(x) == -1) { paths.push(x); }
+                if (paths.length > 50) return [];
+            }
+            return paths;
+        }
+
+        // Download with the same POST as the Files tab, so the authentication cookie stays out of the URL
+        function deskRemoteDownloadPaths(paths) {
+            for (var i in paths) { p13downloadDeviceFile(encodeURIComponentEx(paths[i])); }
+        }
+
+        function showDeskRemoteDownload(text) {
+            if (deskRemoteDownloadDialogOpen() || (deskRemoteDownloadActive() == false)) return;
+            var x = '';
+            if (deskRemoteDownloadConfirm) { x += '<div style=margin-bottom:4px><b>' + "No files are highlighted in Explorer on the remote computer." + '</b></div>'; }
+            x += '<div style=margin-bottom:4px>' + "Enter the path of the remote file to download, one per line." + '</div>';
+            x += '<textarea id=d2remoteDownloadPaths style="width:100%;height:80px;resize:none;box-sizing:border-box" maxlength=8192 placeholder="' + (isWindowsNode(currentNode) ? 'C:\\Users\\Public\\file.txt' : '/home/user/file.txt') + '" onkeyup=showDeskRemoteDownloadValidate() onchange=showDeskRemoteDownloadValidate()></textarea>';
+            x += '<div style=margin-top:4px;font-size:smaller>' + (isWindowsNode(currentNode) ? "Tip: on the remote computer, right-click a file and select \"Copy as path\", then click the Remote Download button." : "Tip: on the remote computer, copy a file in the file manager, then click the Remote Download button.") + '</div>';
+            deskRemoteDownloadDialog(x, showDeskRemoteDownloadEx);
+            Q('d2remoteDownloadPaths').value = text;
+            Q('d2remoteDownloadPaths').focus();
+            showDeskRemoteDownloadValidate();
+        }
+
+        function showDeskRemoteDownloadValidate() { QE('idx_dlgOkButton', deskRemoteDownloadParsePaths(Q('d2remoteDownloadPaths').value).length > 0); }
+        function showDeskRemoteDownloadEx() { deskRemoteDownloadPaths(deskRemoteDownloadParsePaths(Q('d2remoteDownloadPaths').value)); }
+
         // Called to lock or unlock remote desktop user input
         function deskInputLockFunction(value) {
             if (xxdialogMode || desktop == null || desktop.State != 3) return;
@@ -8964,7 +9267,7 @@
             var x = "Select an operation to perform on this device." + '<br /><br />';
             var y = '<select id=d2deviceop style=float:right;width:250px onchange=deviceActionFunctionValidate()>';
             var z = '';
-            if ((currentNode.agent != null) && (currentNode.agent.id == 14)) {
+            if ((currentNode.agent != null) && ((currentNode.agent.id == 14 || currentNode.agent.id == 46))) {
                 if (((currentNode.conn & 1) != 0) && ((rights & 8) != 0)) {
                     count++;
                     y += '<option value=400>' + "Flash" + '</option>';
@@ -9170,6 +9473,15 @@
             if ((blockStart > start) && (blockStart < end)) return true;
             if ((blockEnd > start) && (blockEnd < end)) return true;
             return false;
+        }
+
+        // A device tag, in the color auto tags gave it. The server only stores #rrggbb values in node.tagcolors; checked again here.
+        function deviceTagHtml(node, tag) {
+            var c = (node.tagcolors != null) ? node.tagcolors[tag] : null;
+            if ((typeof c != 'string') || !/^#[0-9a-f]{6}$/i.test(c)) { return '<span class=tagSpan>' + EscapeHtml(tag) + '</span>'; }
+            var r = parseInt(c.substring(1, 3), 16), g = parseInt(c.substring(3, 5), 16), b = parseInt(c.substring(5, 7), 16);
+            var fg = ((((r * 299) + (g * 587) + (b * 114)) / 1000) > 140) ? 'black' : 'white';
+            return '<span class=tagSpan style="background-color:' + c + ';color:' + fg + '">' + EscapeHtml(tag) + '</span>';
         }
 
         function addDeviceAttribute(name, value) { return '<tr><td class=style7>' + name + '</td><td class=style9>' + value + '</td></tr>'; }
@@ -9505,6 +9817,126 @@
         function showClearRdpDialog() { setDialogMode(2, "Edit Device", 3, showClearRdpDialogEx, "Clear RDP credentials?"); }
         function showClearRdpDialogEx(button, mode) { meshserver.send({ action: 'changedevice', nodeid: currentNode._id, rdp: 0 }); }
 
+        //
+        // AUTO TAGS
+        //
+        // Tags with {placeholders}, such as LAN:{defaultRouteIp}, are templates the server fills in for the device. Generated
+        // tags are the server's to set, so the tag editor lists the device's own tags and templates, and the Auto Tags dialog
+        // edits the full settings of a device or a device group (the same format as autoTags in config.json).
+
+        var autoTagsDialogTarget = null, autoTagsDrafts = {};
+
+        function autoTagsSummary(cfg) {
+            if ((cfg == null) || (typeof cfg != 'object')) return null;
+            var rules = Array.isArray(cfg) ? cfg : (Array.isArray(cfg.rules) ? cfg.rules : []);
+            var collectors = ((!Array.isArray(cfg)) && (cfg.collect != null) && (typeof cfg.collect == 'object')) ? Object.keys(cfg.collect).length : 0;
+            var x = rules.length + ' ' + ((rules.length == 1) ? "rule" : "rules");
+            if (collectors > 0) { x += ', ' + collectors + ' ' + ((collectors == 1) ? "collector" : "collectors"); }
+            if (cfg.enabled === false) { x += ' (' + "off" + ')'; }
+            return x;
+        }
+
+        function showAutoTagsDialogMesh() { return showAutoTagsDialog('mesh'); }
+        function showAutoTagsDialogNode() { if (xxdialogMode) { dialogclose(0); } return showAutoTagsDialog('node'); }
+        function showAutoTagsDialog(kind) {
+            if (xxdialogMode) return false;
+            var target = (kind == 'mesh') ? currentMesh : currentNode;
+            if (target == null) return false;
+            autoTagsDialogTarget = { kind: kind, id: target._id };
+            var text = autoTagsDrafts[target._id];
+            if (text == null) { text = (target.autotagcfg == null) ? '' : JSON.stringify(target.autotagcfg, null, 2); }
+            var x = '<div style=width:560px;max-width:80vw>';
+            x += '<div style=margin-bottom:6px>' + ((kind == 'mesh') ? "Rules, collectors and colors for every device in this group, added to the server's." : "Rules, collectors and colors for this device only, added to its group's and the server's.") + ' <a href=# onclick="return autoTagsShowExample()">' + "Show example" + '</a></div>';
+            x += '<textarea id=autotagsjson spellcheck=false style="width:100%;height:260px;font-family:monospace;font-size:12px;resize:vertical;box-sizing:border-box" onkeyup=autoTagsValidate() onchange=autoTagsValidate()></textarea>';
+            x += '<div style=margin-top:6px><input type=button id=autotagstestbutton value="' + "Test" + '" onclick=autoTagsTest() /> <span id=autotagsstatus></span></div>';
+            x += '<div id=autotagsresult style="margin-top:6px;max-height:180px;overflow-y:auto;line-height:24px"></div></div>';
+            setDialogMode(2, "Auto Tags", 3, autoTagsSave, x);
+            Q('autotagsjson').value = text;
+            autoTagsValidate();
+            Q('autotagsjson').focus();
+            return false;
+        }
+
+        function autoTagsParse() {
+            var t = Q('autotagsjson').value.trim();
+            if (t == '') return { config: null };
+            try { return { config: JSON.parse(t) }; } catch (ex) { return { error: ex.message }; }
+        }
+
+        function autoTagsValidate() {
+            var p = autoTagsParse();
+            QE('idx_dlgOkButton', p.error == null);
+            QE('autotagstestbutton', p.error == null);
+            QH('autotagsstatus', (p.error != null) ? ('<span style=color:red>' + EscapeHtml("Not valid JSON" + ': ' + p.error) + '</span>') : ((p.config == null) ? ('<i>' + "Empty: saving removes these settings." + '</i>') : ''));
+        }
+
+        function autoTagsSend(op) {
+            var p = autoTagsParse();
+            if (p.error != null) return false;
+            var x = { action: 'autotagconfig', op: op, config: p.config };
+            x[(autoTagsDialogTarget.kind == 'mesh') ? 'meshid' : 'nodeid'] = autoTagsDialogTarget.id;
+            meshserver.send(x);
+            return true;
+        }
+
+        function autoTagsTest() { if (autoTagsSend('test')) { QH('autotagsresult', '<i>' + "Testing..." + '</i>'); } }
+
+        function autoTagsSave() {
+            autoTagsDrafts[autoTagsDialogTarget.id] = Q('autotagsjson').value; // Kept until the server accepts it
+            autoTagsSend('set');
+        }
+
+        function autoTagsShowExample() {
+            var example = {
+                rules: [
+                    { tag: 'Activated', color: 'green', 'if': { field: 'winact.activated', equals: true } },
+                    { tag: 'NotActivated', color: 'red', desktop: true, 'if': { field: 'winact.activated', equals: false } },
+                    { tag: 'LAN:{defaultRouteIp}', color: 'blue', desktop: true },
+                    { tag: 'SN:{hardware.identifiers.bios_serial|upper}' },
+                    { tag: 'App {collected.appver}', color: 'purple' },
+                    { tag: 'Reboot-30d', color: 'orange', 'if': { field: 'lastbootuptime', olderThanDays: 30 } }
+                ],
+                collect: {
+                    appver: { type: 'regex', path: 'C:\\ProgramData\\Contoso\\App\\config.xml', pattern: '<Version>([^<]+)</Version>', interval: 60 }
+                }
+            };
+            var x = '<div><b>' + "Example" + '</b> &nbsp;<a href=# onclick="return autoTagsUseExample()">' + "Use this example" + '</a></div>';
+            x += '<pre id=autotagsexample style="margin:4px 0;font-size:11px;white-space:pre-wrap;line-height:normal">' + EscapeHtml(JSON.stringify(example, null, 2)) + '</pre>';
+            x += '<div style=font-size:x-small>' + EscapeHtml("Fields: name, host, ip, defaultRouteIp, osdesc, users, winact.*, wsc.*, mesh.name, platform, hardware.*, collected.<name>. Collector types: ini, regex, dir, fileinfo, registry, env. Collectors need file access rights on the device.") + '</div>';
+            QH('autotagsresult', x);
+            return false;
+        }
+
+        function autoTagsUseExample() {
+            if ((Q('autotagsjson').value.trim() != '') && (confirm("Replace the current settings with the example?") == false)) return false;
+            Q('autotagsjson').value = Q('autotagsexample').textContent;
+            autoTagsValidate();
+            return false;
+        }
+
+        function autoTagsErrorsHtml(message) {
+            var errors = Array.isArray(message.errors) ? message.errors : [message.result];
+            var x = '';
+            for (var i in errors) { x += '<div style=color:red>' + EscapeHtml(errors[i]) + '</div>'; }
+            return x;
+        }
+
+        function autoTagsResponse(message) {
+            var id = autoTagsDialogTarget ? autoTagsDialogTarget.id : null;
+            if (message.op == 'set') {
+                if (message.result == 'ok') { if (id != null) { delete autoTagsDrafts[id]; } return; }
+                if (xxdialogMode) return;
+                setDialogMode(2, "Auto Tags", 1, null, '<div style=max-width:560px>' + "The settings were not saved:" + autoTagsErrorsHtml(message) + '<div style=margin-top:8px>' + "Your changes are kept, open Auto Tags again to fix them." + '</div></div>');
+                return;
+            }
+            if ((message.op != 'test') || (Q('autotagsresult') == null)) return;
+            if (message.result != 'ok') { QH('autotagsresult', autoTagsErrorsHtml(message)); return; }
+            if (message.meshid != null) { QH('autotagsresult', '<span style=color:green>' + "The settings are valid. Each device in the group gets its tags once they are saved." + '</span>'); return; }
+            var fake = { tagcolors: message.colors || {} }, generated = message.generated || [], tags = message.tags || [], x = '';
+            for (var i in tags) { x += '<span title="' + ((generated.indexOf(tags[i]) >= 0) ? "Generated" : "Set by hand") + '">' + deviceTagHtml(fake, tags[i]) + '</span> '; }
+            QH('autotagsresult', '<div>' + "With these settings this device would have:" + '</div>' + ((x == '') ? ('<i>' + "No tags" + '</i>') : x));
+        }
+
         var showEditNodeValueDialog_modes = ["Device Name", "Hostname", "Description", "Tags"];
         var showEditNodeValueDialog_modes2 = ['name', 'host', 'desc', 'tags'];
         var showEditNodeValueDialog_modes3 = ['', '', '', "Tag1, Tag2, Tag3"];
@@ -9522,9 +9954,17 @@
                     x += '<div style=margin-top:8px;width:370px;line-height:26px;max-height:160px;overflow-y:auto>' + y + '</div>';
                 }
             }
+            var generatedTags = (Array.isArray(currentNode.autotags) ? currentNode.autotags : []);
+            if (mode == 3) {
+                // Templates are edited here with the tags; generated tags are left out, they are the server's to set
+                x += '<div style="margin-top:8px;width:370px;font-size:x-small;color:gray">' + EscapeHtml("A tag with {placeholders} is filled in for this device, for example LAN:{defaultRouteIp} or Win:{winact.state}.");
+                if (generatedTags.length > 0) { x += ' ' + EscapeHtml("Generated tags are not listed here") + ': ' + EscapeHtml(generatedTags.join(', ')) + '.'; }
+                x += ' <a href=# onclick="return showAutoTagsDialogNode()">' + "Auto Tags..." + '</a></div>';
+            }
             setDialogMode(2, "Edit Device", 3, showEditNodeValueDialogEx, x, mode);
             var v = currentNode[showEditNodeValueDialog_modes2[mode]];
             if (v == null) v = '';
+            if ((mode == 3) && Array.isArray(v)) { v = v.filter(function (t) { return generatedTags.indexOf(t) == -1; }).concat(currentNode.tagtemplates || []); }
             if (Array.isArray(v)) { v = v.join(', '); }
             Q('dp10devicevalue').value = v;
             p10editdevicevalueValidate();
@@ -9556,17 +9996,199 @@
         // DESKTOP
         //
 
+        //
+        // Background sessions. When "keepRemoteSessions" in the domain config applies to this user, switching to
+        // another device no longer disconnects the desktop, terminal or files session of the previous device.
+        // Instead the session is parked in the background and picked up again, still connected, when the user
+        // comes back to that device. Desktops are paused while parked, so they use almost no bandwidth.
+        //
+
+        var parkedDesktops = {}; // nodeid --> desktop session
+
+        // Park the current desktop session. Returns false if it can't be parked, in which case the caller stops it.
+        function parkDesktop() {
+            if ((keepSessions.desktop !== true) || (desktop == null) || (desktopNode == null)) return false;
+            if ((desktop.State == 0) || (desktop.contype != 1) || (desktop.m == null)) return false; // Only agent desktops, not Intel AMT or RDP
+            if ((webRtcDesktop != null) || (desktop.m.recordedData != null)) return false; // Not while WebRTC or a local recording is active
+            var d = desktop, nodeid = desktopNode._id, noop = function () { };
+            if ((multiDesktop[nodeid] != null) || (parkedDesktops[nodeid] != null)) return false;
+
+            // Save the event handlers that tie this session to the page, they are put back when the session is restored
+            d.xxparked = {
+                onStateChanged: d.onStateChanged, onMetadataChange: d.onMetadataChange, onConsoleMessageChange: d.onConsoleMessageChange,
+                onDisplayinfo: d.m.onDisplayinfo, onKeyboardStateChanged: d.m.onKeyboardStateChanged, onRemoteInputLockChanged: d.m.onRemoteInputLockChanged,
+                onScreenSizeChange: d.m.onScreenSizeChange, onClipboardChanged: d.m.onClipboardChanged
+            };
+            d.onStateChanged = function (xdesk, state) { if ((state == 0) && (parkedDesktops[nodeid] == xdesk)) { delete parkedDesktops[nodeid]; } };
+            d.onMetadataChange = d.onConsoleMessageChange = noop;
+            d.m.onDisplayinfo = d.m.onKeyboardStateChanged = d.m.onRemoteInputLockChanged = d.m.onScreenSizeChange = d.m.onClipboardChanged = noop;
+            if (d.m.mouseCursorActive) { d.m.mouseCursorActive(false); }
+            if (d.m.SendPause) { d.m.SendPause(); }
+
+            d.xxparkedTime = Date.now();
+            parkedDesktops[nodeid] = d;
+
+            trimParkedSessions(parkedDesktops); // Too many parked sessions, disconnect the oldest ones
+
+            // Reset the desktop tab for the next device, then take the canvas out of the page. It keeps its content while parked.
+            desktop = desktopNode = null;
+            onDesktopStateChange({ contype: 0 }, 0);
+            var c = d.m.CanvasId;
+            if (c != null) { c.removeAttribute('id'); if (c.parentNode != null) { c.parentNode.removeChild(c); } }
+            return true;
+        }
+
+        // Disconnect every session kept in the background, used when the web session times out
+        function stopParkedSessions() {
+            var pools = [ parkedDesktops, parkedTerminals, parkedFiles ];
+            for (var i in pools) { var ids = Object.keys(pools[i]); for (var j in ids) { var x = pools[i][ids[j]]; if (x != null) { try { x.Stop(); } catch (ex) { } } } } // Stopping also cleans up, like the hidden terminal screen
+            parkedDesktops = {}; parkedTerminals = {}; parkedFiles = {};
+        }
+
+        // If the given device has a parked desktop session, hand it to multiDesktop so setupDesktop() adopts it.
+        function unparkDesktop(nodeid) {
+            var d = parkedDesktops[nodeid];
+            if (d == null) return;
+            delete parkedDesktops[nodeid];
+            var p = d.xxparked;
+            delete d.xxparked;
+            if (p != null) {
+                d.onStateChanged = p.onStateChanged; d.onMetadataChange = p.onMetadataChange; d.onConsoleMessageChange = p.onConsoleMessageChange;
+                d.m.onDisplayinfo = p.onDisplayinfo; d.m.onKeyboardStateChanged = p.onKeyboardStateChanged; d.m.onRemoteInputLockChanged = p.onRemoteInputLockChanged;
+                d.m.onScreenSizeChange = p.onScreenSizeChange; d.m.onClipboardChanged = p.onClipboardChanged;
+            }
+            if (d.State == 0) return; // Disconnected while parked
+            if (d.m.SendUnPause) { d.m.SendUnPause(); }
+            if (d.m.SendRefresh) { d.m.SendRefresh(); }
+            multiDesktop[nodeid] = d;
+        }
+
+        // Disconnect the oldest parked sessions in a pool until it is within the allowed maximum
+        function trimParkedSessions(pool) {
+            var ids = Object.keys(pool);
+            ids.sort(function (a, b) { return pool[a].xxparkedTime - pool[b].xxparkedTime; });
+            while (ids.length > keepSessions.max) { var oldid = ids.shift(), old = pool[oldid]; delete pool[oldid]; old.Stop(); }
+        }
+
+        //
+        // Background terminal sessions, see the desktop ones above. The xterm and its screen are kept in a hidden
+        // element while parked, so the terminal keeps receiving output and shows it when the user comes back.
+        //
+
+        var parkedTerminals = {}; // nodeid --> terminal session
+
+        function parkTerminal() {
+            if ((keepSessions.terminal !== true) || (terminal == null) || (terminalNode == null) || (xterm == null)) return false;
+            if ((terminal.State != 3) || (terminal.contype == 2) || (terminal.contype == 3) || (terminal.urlname == 'sshterminalrelay.ashx')) return false; // Agent terminal only, not Intel AMT or SSH
+            var t = terminal, nodeid = terminalNode._id, xt = xterm;
+            if (parkedTerminals[nodeid] != null) return false;
+            t.xxparked = { xterm: xterm, xtermfit: xtermfit, xtermimage: xtermimage, onStateChanged: t.onStateChanged, onConsoleMessageChange: t.onConsoleMessageChange, onTunnelUpdate: t.m.onTunnelUpdate };
+            t.m.onTunnelUpdate = function (data) {
+                if (xt.writeUtf8) { if (typeof data == 'string') { xt.writeUtf8(data); } else { xt.writeUtf8(new Uint8Array(data)); } }
+                else { if (typeof data == 'string') { xt.write(data); } else { xt.write(new Uint8Array(data)); } }
+            };
+            t.onStateChanged = function (xterminal, state) { if ((state == 0) && (parkedTerminals[nodeid] == xterminal)) { delete parkedTerminals[nodeid]; try { xt.dispose(); } catch (ex) { } } };
+            t.onConsoleMessageChange = function () { };
+
+            // Move the terminal screen to a hidden holder
+            var holder = Q('parkedTerminalsHolder');
+            if (holder == null) { holder = document.createElement('div'); holder.id = 'parkedTerminalsHolder'; holder.style.display = 'none'; document.body.appendChild(holder); }
+            if (xt.element != null) { holder.appendChild(xt.element); }
+            t.xxparkedTime = Date.now();
+            parkedTerminals[nodeid] = t;
+            trimParkedSessions(parkedTerminals);
+
+            // Reset the terminal tab for the next device
+            terminal = terminalNode = null;
+            xterm = xtermfit = xtermimage = null;
+            QH('termtitle', '');
+            QH('termstatus', StatusStrs[0]);
+            QV('termRecordIcon', false);
+            return true;
+        }
+
+        // If the given device has a parked terminal session, put it back in the terminal tab. Returns true if it did.
+        function unparkTerminal(nodeid) {
+            var t = parkedTerminals[nodeid];
+            if (t == null) return false;
+            delete parkedTerminals[nodeid];
+            var p = t.xxparked;
+            delete t.xxparked;
+            if ((p == null) || (t.State == 0)) return false;
+            if ((terminal == null) && (xterm != null)) { try { xterm.dispose(); } catch (ex) { } } // Leftover screen from a closed session
+            t.m.onTunnelUpdate = p.onTunnelUpdate; t.onStateChanged = p.onStateChanged; t.onConsoleMessageChange = p.onConsoleMessageChange;
+            terminal = t; xterm = p.xterm; xtermfit = p.xtermfit; xtermimage = p.xtermimage;
+            QV('termarea3xdiv', true);
+            QV('Term', false);
+            if (xterm.element != null) { Q('termarea3xdiv').appendChild(xterm.element); }
+            var str = StatusStrs[3];
+            if (terminal.webRtcActive == true) { str += ", WebRTC"; }
+            QH('termstatus', str);
+            QV('termRecordIcon', terminal.serverIsRecording == true);
+            if (xtermfit) { try { xtermfit.fit(); } catch (ex) { } }
+            try { xterm.focus(); } catch (ex) { }
+            return true;
+        }
+
+        //
+        // Background file sessions. The connection stays open while parked and the folder list is loaded
+        // again when the user comes back.
+        //
+
+        var parkedFiles = {}; // nodeid --> files session
+
+        function parkFiles() {
+            if ((keepSessions.files !== true) || (files == null) || (filesNode == null)) return false;
+            if ((files.State != 3) || (files.contype == 2) || (files.urlname == 'sshfilesrelay.ashx')) return false; // Agent files only, not SFTP
+            if ((uploadFile != null) || (gdownloadFile != null)) return false; // Not while a transfer is running
+            var f = files, nodeid = filesNode._id, noop = function () { };
+            if (parkedFiles[nodeid] != null) return false;
+            f.xxparked = { onStateChanged: f.onStateChanged, onConsoleMessageChange: f.onConsoleMessageChange, onFileUpdate: f.m.onFileUpdate, onBinaryData: f.m.onBinaryData };
+            f.onStateChanged = function (xfiles, state) { if ((state == 0) && (parkedFiles[nodeid] == xfiles)) { delete parkedFiles[nodeid]; } };
+            f.onConsoleMessageChange = f.m.onFileUpdate = f.m.onBinaryData = noop;
+            f.xxparkedTime = Date.now();
+            parkedFiles[nodeid] = f;
+            trimParkedSessions(parkedFiles);
+
+            // Reset the files tab for the next device
+            files = filesNode = null;
+            QH('p13files', '');
+            p13filetree = null;
+            p13filetreelocation = [];
+            QH('p13currentpath', '');
+            QE('p13FolderUp', false);
+            QV('filesRecordIcon', false);
+            Q('p13Status').textContent = StatusStrs[0]; // setupFiles() updates the action buttons for the next device
+            return true;
+        }
+
+        // If the given device has a parked files session, put it back in the files tab. Returns true if it did.
+        function unparkFiles(nodeid) {
+            var f = parkedFiles[nodeid];
+            if (f == null) return false;
+            delete parkedFiles[nodeid];
+            var p = f.xxparked;
+            delete f.xxparked;
+            if ((p == null) || (f.State == 0)) return false;
+            f.onStateChanged = p.onStateChanged; f.onConsoleMessageChange = p.onConsoleMessageChange; f.m.onFileUpdate = p.onFileUpdate; f.m.onBinaryData = p.onBinaryData;
+            files = f;
+            onFilesStateChange(files, 3); // Shows the connected state and lists the last folder again
+            return true;
+        }
+
         var desktopNode;
         function setupDesktop() {
             // Setup the remote desktop
             if ((desktopNode != currentNode) && (desktop != null)) {
                 if (desktopNode._id != currentNode._id) {
-                    desktop.Stop(); desktopNode = null; desktop = null;
+                    if (parkDesktop() == false) { desktop.Stop(); } // Keep the session in the background if allowed, otherwise disconnect it
+                    desktopNode = null; desktop = null;
                 }
             }
 
             // If the device desktop is already connected in multi-desktop, use that.
             if ((desktopNode != currentNode) || (desktop == null)) {
+                unparkDesktop(currentNode._id); // If this device has a background session, it gets adopted below
                 var xdesk = multiDesktop[currentNode._id];
                 if (xdesk != null) {
                     // This device already has a canvas, use it.
@@ -9601,8 +10223,11 @@
                     desktopNode = currentNode;
                 }
                 // Setup the mouse wheel
-                Q('Desk').addEventListener('DOMMouseScroll', function (e) { return dmousewheel(e); });
-                Q('Desk').addEventListener('mousewheel', function (e) { return dmousewheel(e); });
+                if (Q('Desk').xxwheel !== true) { // Only once per canvas, a canvas can come back from the background
+                    Q('Desk').xxwheel = true;
+                    Q('Desk').addEventListener('DOMMouseScroll', function (e) { return dmousewheel(e); });
+                    Q('Desk').addEventListener('mousewheel', function (e) { return dmousewheel(e); });
+                }
             }
             desktopNode = currentNode;
             if(desktop){ desktop.m.onDisplayinfo = deskDisplayInfo; deskDisplayInfo(desktop.m, desktop.m.displays, desktop.m.selectedDisplay); }
@@ -9611,8 +10236,20 @@
             updateMetadata(desktop, 'deskmetadata');
         }
 
+        // Tags chosen by the autoTags "desktopTags" setting, shown in the remote desktop toolbar
+        function updateDeskTags() {
+            var x = '', node = currentNode;
+            if ((node != null) && (node.desktoptags != null) && Array.isArray(node.tags)) {
+                for (var i in node.tags) {
+                    if ((node.desktoptags === true) || (Array.isArray(node.desktoptags) && (node.desktoptags.indexOf(node.tags[i]) >= 0))) { x += ' ' + deviceTagHtml(node, node.tags[i]); }
+                }
+            }
+            QH('desktags', x);
+        }
+
         // Show and enable the right buttons
         function updateDesktopButtons() {
+            updateDeskTags();
             var deskState = 0;
             if (desktop != null) { deskState = desktop.State; }
             var rights = GetNodeRights(currentNode);
@@ -9651,7 +10288,7 @@
             QV('td7rdpkvm', ((currentNode.agent != null) && ((currentNode.agent.id == 3) || (currentNode.agent.id == 4)) && ((deskState == 0) || (desktop.contype == 4))));
 
             // Enable buttons
-            var inputAllowed = ((features2 & 0x2000) == 0) && ((currentNode.agent == null) || (currentNode.agent.id != 14)) && ((rights == 0xFFFFFFFF) || (((rights & 8) != 0) && ((rights & 256) == 0) && ((rights & 4096) == 0)));
+            var inputAllowed = ((features2 & 0x2000) == 0) && ((currentNode.agent == null) || ((currentNode.agent.id != 14 && currentNode.agent.id != 46))) && ((rights == 0xFFFFFFFF) || (((rights & 8) != 0) && ((rights & 256) == 0) && ((rights & 4096) == 0)));
             var online = ((currentNode.conn & 1) != 0); // If Agent (1) connected, enable remote desktop
             QE('connectbutton1', online);
             QE('connectbutton1r', online || (currentNode.mtype == 3));
@@ -9682,6 +10319,8 @@
             QV('DeskClipboardOutButton', online && inputAllowed && (desktop != null) && ((features2 & 0x1000) == 0) && (navigator.clipboard != null) && (navigator.clipboard.readText != null) && ((autoclipboard != true) || (navigator.clipboard == null) || (navigator.clipboard.readText == null)));
             QV('d7deskAutoClipboardLabel', (navigator.clipboard.readText != null) && ((features2 & 0x1000) == 0));
             QV('DeskClipboardInButton', online && inputAllowed && (desktop != null) && ((features2 & 0x0800) == 0) && (navigator.clipboard != null) && (navigator.clipboard.writeText != null) && ((autoclipboard != true) || (navigator.clipboard == null) || (navigator.clipboard.readText == null)));
+            // Remote Download needs files rights on a Windows or Linux agent, and is not used with RDP or Intel AMT KVM
+            QV('DeskRemoteDownloadButton', online && (deskState == 3) && (desktop.contype == 1) && (currentNode.agent != null) && (currentNode.agent.caps != null) && ((currentNode.agent.caps & 4) != 0) && ((rights & 8) != 0) && ((rights == 0xFFFFFFFF) || ((rights & 1024) == 0)) && (isMacNode(currentNode) == false) && (currentNode.agent.id != 14));
             if (deskState != 3) {
                 QV('DeskInputLockedButton', false);
                 QV('DeskInputUnLockedButton', false);
@@ -10100,10 +10739,57 @@
                     //console.log('Unknown onDesktopStateChange state', state);
                     break;
             }
+            if (state == 3) { deskRemotePrintFailed = false; }
+            deskRemotePrintUpdate();
             updateDesktopButtons();
             deskAdjust();
             setTimeout(deskAdjust, 50);
             updateMetadata(desktop, 'deskmetadata');
+        }
+
+        // Remote printing, keep the printer on the remote device active while the agent remote desktop is connected.
+        // Refresh it every 30 seconds: the agent drops a session that isn't refreshed for 90 seconds, and removes the
+        // printer 30 seconds after the last session, unless it was installed with the "remoteprint install" agent console command.
+        var deskRemotePrintNode = null, deskRemotePrintLast = 0, deskRemotePrintFailed = false;
+        function deskRemotePrintUpdate() {
+            var enabled = ((features3 & 0x00000004) != 0) && (desktopsettings.remoteprint == 'pdf') && (deskRemotePrintFailed == false) && (desktop != null) && (desktop.contype == 1) && (desktop.State == 3) && (desktopNode != null);
+            if (enabled) { // Needs remote control and files rights, not view only (0x100) or no files (0x400). The server and agent check this too.
+                var rights = GetNodeRights(desktopNode);
+                enabled = (rights == 0xFFFFFFFF) || (((rights & 8) != 0) && ((rights & 0x500) == 0));
+            }
+            if ((deskRemotePrintNode != null) && ((enabled == false) || (deskRemotePrintNode != desktopNode._id))) {
+                meshserver.send({ action: 'msg', type: 'remoteprint', sub: 'stop', nodeid: deskRemotePrintNode });
+                deskRemotePrintNode = null;
+            }
+            if (enabled && ((deskRemotePrintNode == null) || ((Date.now() - deskRemotePrintLast) >= 30000))) {
+                deskRemotePrintNode = desktopNode._id;
+                deskRemotePrintLast = Date.now();
+                meshserver.send({ action: 'msg', type: 'remoteprint', sub: 'start', nodeid: deskRemotePrintNode });
+            }
+        }
+
+        // Download a print job as "<device name> <date and time>.pdf"
+        function deskRemotePrintDownload(link, node, jobName) {
+            var d = new Date(), ext = (/\.prn$/i.test(jobName)) ? '.prn' : '.pdf';
+            var name = String(node.name || 'Device').replace(/[\\\/:\*\?"<>\|\x00-\x1F]/g, '_').substring(0, 100) + ' ' + d.getFullYear() + '-' + zeroPad(d.getMonth() + 1, 2) + '-' + zeroPad(d.getDate(), 2) + ' ' + zeroPad(d.getHours(), 2) + '-' + zeroPad(d.getMinutes(), 2) + '-' + zeroPad(d.getSeconds(), 2) + ext;
+            if ((typeof fetch != 'function') || (typeof saveAs != 'function')) { downloadFile(link, name); return; }
+            fetch(link, { credentials: 'same-origin' }).then(function (response) {
+                if (!response.ok) throw new Error(response.status);
+                return response.blob();
+            }).then(function (blob) { saveAs(blob, name); }).catch(function () { downloadFile(link, name); });
+        }
+
+        function deskRemotePrintMessage(node, message) {
+            if (message.sub == 'started') {
+                addNotification({ text: "Documents printed to \"{0}\" on this device will be downloaded by this browser, and by the browser of every other user with remote printing active on it.".replace('{0}', message.name), title: "Remote Printing", nodeid: node._id }); // Plain text, the notification box escapes it
+            } else if (message.sub == 'error') {
+                deskRemotePrintFailed = true;
+                if (deskRemotePrintNode == node._id) { deskRemotePrintNode = null; }
+                addNotification({ text: String(message.msg), title: "Remote Printing", nodeid: node._id });
+            } else if ((message.sub == 'job') && (typeof message.path == 'string') && (desktopsettings.remoteprint == 'pdf') && (deskRemotePrintNode == node._id)) {
+                var link = 'devicefile.ashx?c=' + authCookie + '&m=' + node.meshid.split('/')[2] + '&n=' + node._id.split('/')[2] + '&f=' + encodeURIComponentEx(message.path);
+                deskRemotePrintDownload(link, node, message.name);
+            }
         }
 
         function updateSessionTime() {
@@ -10114,6 +10800,7 @@
                 seconds = Math.floor((new Date() - desktop.startTime) / 1000);
                 QH('DeskTimer', zeroPad(Math.floor(seconds / 3600), 2) + ':' + zeroPad((Math.floor(seconds / 60) % 60), 2) + ':' + zeroPad((seconds % 60), 2));
                 QH('DeskLatency', latencyStr);
+                deskRemotePrintUpdate();
                 // Auto-clipboard
                 var autoClipEnabled = ((desktop.contype != 4) && (desktopsettings.autoclipboard === true)) || ((desktop.contype == 4) && (desktopsettings.rdpautoclipboard === true));
                 if (autoClipEnabled && (navigator.clipboard != null)) {
@@ -10205,6 +10892,10 @@
             desktopsettings.remotekeymap = d7deskRemoteKeyMap.checked;
             desktopsettings.autoclipboard = d7deskAutoClipboard.checked;
             desktopsettings.autolock = d7deskAutoLock.checked;
+            desktopsettings.remoteprint = d7deskRemotePrint.value;
+            deskRemotePrintFailed = false;
+            desktopsettings.dropfolder = d7dropfolder.value;
+            desktopsettings.dropcustom = d7dropcustom.value.trim();
             desktopsettings.localkeymap = d7localKeyMap.checked;
             desktopsettings.kvmrmw = d7kvmrmw.checked;
             desktopsettings.rdpsize = d7rdpsize.value;
@@ -10217,6 +10908,7 @@
             putstore('desktopsettings', JSON.stringify(desktopsettings));
             applyDesktopSettings();
             updateDesktopButtons();
+            deskRemotePrintUpdate();
             if (desktop) {
                 if (desktop.contype == 1) { // Mesh Agent Remote Desktop
                     desktop.m.SwapMouse = desktopsettings.swapmouse;
@@ -10257,6 +10949,11 @@
             if (desktopsettings.remotekeymap != null) { d7deskRemoteKeyMap.checked = desktopsettings.remotekeymap; }
             if (desktopsettings.autoclipboard != null) { d7deskAutoClipboard.checked = desktopsettings.autoclipboard; }
             if (desktopsettings.autolock != null) { d7deskAutoLock.checked = desktopsettings.autolock; }
+            d7deskRemotePrint.value = (desktopsettings.remoteprint == 'pdf') ? 'pdf' : '';
+            QV('d7deskRemotePrintDiv', (features3 & 0x00000004) != 0);
+            d7dropfolder.value = desktopsettings.dropfolder || 'auto';
+            d7dropcustom.value = desktopsettings.dropcustom || '';
+            d7dropFolderChanged();
             if (desktopsettings.localkeymap) { d7localKeyMap.checked = desktopsettings.localkeymap; }
             if (desktopsettings.kvmrmw) { d7kvmrmw.checked = desktopsettings.kvmrmw; }
             QV('deskFocusBtn', (desktop != null) && (desktop.contype == 2) && (desktop.state != 0) && (desktopsettings.showfocus));
@@ -10427,30 +11124,195 @@
             }
         }
 
+        // Files dropped on the remote desktop are uploaded to the remote device: into the folder window under the drop point
+        // when the agent can find one, otherwise the user's Downloads folder. With Shift held, a dropped script opens the run
+        // commands dialog and a dropped text file is typed into the remote desktop.
         function p11fileDragDrop(e) {
             haltEvent(e);
             QV('p11bigfail', false);
             QV('p11bigok', false);
-            if ((xxdialogMode != null) || (desktop == null) || (desktop.State != 3) || (e.dataTransfer == null) || (e.dataTransfer.files.length == 0)) return;
+            if (xxdialogMode || (desktop == null) || (desktop.State != 3) || (e.dataTransfer == null) || (e.dataTransfer.files.length == 0)) return;
 
-            var file = e.dataTransfer.files[0];
-            var filename = file.name.toLowerCase();
-            if (filename.endsWith('.bat') || filename.endsWith('.ps1') || filename.endsWith('.sh') || filename.endsWith('.agentconsole')) {
-                d2runCommandDialog({ nodeids: [ currentNode._id ], selectedFile: file });
-            } else if (filename.endsWith('.txt')) {
-                var reader = new FileReader();
-                reader.onload = function (e) { showDeskType(e.target.result); }
-                reader.readAsText(file);
+            if (e.shiftKey || !deskDropAllowed()) {
+                var file = e.dataTransfer.files[0];
+                var filename = file.name.toLowerCase();
+                if (filename.endsWith('.bat') || filename.endsWith('.ps1') || filename.endsWith('.sh') || filename.endsWith('.agentconsole')) {
+                    d2runCommandDialog({ nodeids: [ currentNode._id ], selectedFile: file });
+                } else if (filename.endsWith('.txt')) {
+                    var reader = new FileReader();
+                    reader.onload = function (e) { showDeskType(e.target.result); }
+                    reader.readAsText(file);
+                }
+                return;
             }
+
+            // Only files can be uploaded, skip folders
+            var xfiles = [];
+            for (var i = 0; i < e.dataTransfer.files.length; i++) {
+                var item = (e.dataTransfer.items != null) ? e.dataTransfer.items[i] : null;
+                var entry = ((item != null) && (item.webkitGetAsEntry)) ? item.webkitGetAsEntry() : null;
+                if ((entry != null) ? entry.isFile : (e.dataTransfer.files[i].size > 0)) { xfiles.push(e.dataTransfer.files[i]); }
+            }
+            if (xfiles.length > 0) { deskDropUpload(xfiles, deskDropPosition(e)); }
         }
 
         var p11dragtimer = null;
         function p11fileDragOver(e) {
             haltEvent(e);
             if (p11dragtimer != null) { clearTimeout(p11dragtimer); p11dragtimer = null; }
-            var ac = ((xxdialogMode == null) && (desktop != null) && (desktop.State == 3));
+            var ac = (!xxdialogMode && (desktop != null) && (desktop.State == 3));
             QV('p11bigok', ac);
             QV('p11bigfail', !ac);
+        }
+
+        // True if files dropped on the remote desktop can be uploaded: agent desktop and files access to the device
+        function deskDropAllowed() {
+            if ((desktop == null) || (desktop.contype != 1) || (desktopNode == null) || (desktopNode.agent == null) || ((desktopNode.agent.caps & 4) == 0)) return false;
+            var rights = GetNodeRights(desktopNode);
+            return ((rights & 8) != 0) && ((rights == 0xFFFFFFFF) || ((rights & 1024) == 0));
+        }
+
+        // Position of a drop event in remote screen pixels, null if it is not over the remote screen. Uses the canvas
+        // on-screen box, so CSS zoom or pan of the desktop view (as some UI themes add) is taken into account.
+        function deskDropPosition(e) {
+            var m = desktop.m;
+            if ((m.Canvas == null) || (m.Canvas.canvas == null)) return null;
+            var r = m.Canvas.canvas.getBoundingClientRect();
+            if ((r.width == 0) || (r.height == 0)) return null;
+            var x = (e.clientX - r.left) * (m.Canvas.canvas.width / r.width), y = (e.clientY - r.top) * (m.Canvas.canvas.height / r.height);
+            if ((x < 0) || (y < 0) || (x > m.Canvas.canvas.width) || (y > m.Canvas.canvas.height)) return null;
+            if (m.rotation != 0) { var rx = m.crotX(x, y); y = m.crotY(x, y); x = rx; }
+            var scale = (m.ScalingLevel > 0) ? (1024 / m.ScalingLevel) : 1; // The agent scales the screen down by ScalingLevel / 1024
+            return { x: Math.round(x * scale), y: Math.round(y * scale), display: m.selectedDisplay };
+        }
+
+        // Upload files dropped on the remote desktop over a files tunnel of their own: ask the agent for the target folder,
+        // list it to pick names that don't overwrite anything, then upload.
+        var deskDropTunnel = null;
+        function deskDropUpload(xfiles, pos) {
+            if ((uploadFile != null) || (deskDropTunnel != null)) return;
+            setDialogMode(2, "Upload File", 10, function () { deskDropDone(deskDropTunnel, false); }, '<div id=p13dfileName>' + "Connecting to the remote device..." + '</div><br /><progress id=d2progressBar style="display:block;width:100%;margin-bottom:5px"></progress>', 'deskdrop');
+            var t = CreateAgentRedirect(meshserver, CreateRemoteFiles(function (data) { deskDropGotData(t, data); }, function (data) { if ((data.length > 0) && (data[0] == 123)) { var x = ''; for (var i = 0; i < data.length; i += 8192) { x += String.fromCharCode.apply(null, data.subarray(i, i + 8192)); } deskDropGotData(t, x); } }), serverPublicNamePort, authCookie, authRelayCookie, domainUrl);
+            deskDropTunnel = t;
+            t.attemptWebRTC = false; // Data is sent as soon as the tunnel is up, a WebRTC switch over during the upload could reorder it
+            t.options = {};
+            if ((desktop.options != null) && (desktop.options.tsid != null)) { t.options.tsid = desktop.options.tsid; } // Same user session as the desktop
+            t.xfiles = xfiles;
+            t.xpos = pos;
+            t.xmode = desktopsettings.dropfolder || 'auto';
+            t.xtimer = setTimeout(function () { deskDropDone(t, false, "Could not open a file session to the remote device."); }, 30000);
+            t.onStateChanged = function (tunnel, state) {
+                if (state == 3) {
+                    if (tunnel.xtimer) { clearTimeout(tunnel.xtimer); delete tunnel.xtimer; }
+                    QH('p13dfileName', "Finding the destination folder...");
+                    tunnel.xtimer = setTimeout(function () { deskDropDone(tunnel, false, "The remote device did not answer, it may need an agent update."); }, 40000);
+                    if ((t.xmode == 'custom') && desktopsettings.dropcustom) {
+                        // Folder set in the desktop settings, list it to avoid overwriting files
+                        t.xpath = desktopsettings.dropcustom;
+                        t.sendText({ action: 'ls', reqid: 2, path: t.xpath });
+                        return;
+                    }
+                    tunnel.sendText({ action: 'droptarget', reqid: 1, mode: t.xmode, x: (pos ? pos.x : null), y: (pos ? pos.y : null), display: (pos ? pos.display : null) });
+                    // The agent acknowledges the request right away, if it does not its core has no folder lookup
+                    tunnel.xacktimer = setTimeout(function () { deskDropFallback(tunnel, "this device's agent core has no folder lookup, a meshcore.js in the server's data folder may be replacing the built-in one"); }, 8000);
+                } else if (state == 0) {
+                    deskDropDone(tunnel, false, "Lost the connection to the remote device.");
+                }
+            }
+            t.onConsoleMessageChange = function () { if (t.consoleMessage && (xxdialogTag == 'deskdrop')) { QH('p13dfileName', formatAgentConsoleMessage(t.consoleMessage, t.consoleMessageId, t.consoleMessageArgs)); } }
+            t.Start(desktopNode._id);
+        }
+
+        function deskDropGotData(t, data) {
+            if (t != deskDropTunnel) return;
+            try { data = JSON.parse(decode_utf8(data)); } catch (ex) { try { data = JSON.parse(data); } catch (ex) { return; } }
+            if ((data.action != null) && (data.action.startsWith('upload'))) { if ((uploadFile != null) && (uploadFile.tunnel == t)) { p13gotUploadData(data); } return; }
+            if ((data.action == 'droptarget') && (data.ack === true)) { if (t.xacktimer) { clearTimeout(t.xacktimer); delete t.xacktimer; } return; }
+            if ((data.action == 'droptarget') && (t.xpath == null) && (t.xprobe == null)) {
+                if (t.xacktimer) { clearTimeout(t.xacktimer); delete t.xacktimer; }
+                if (typeof data.path != 'string') { deskDropFallback(t, (typeof data.error == 'string') ? data.error : "the agent found no folder"); return; }
+                if (t.xtimer) { clearTimeout(t.xtimer); delete t.xtimer; }
+                t.xpath = data.path;
+                t.xkind = data.kind;
+                t.xnote = data.note;
+                if ((data.v == null) && (data.kind == 'downloads')) { t.xnote = "the agent is running older code, reconnect it to update"; }
+                t.sendText({ action: 'ls', reqid: 2, path: t.xpath }); // List the folder to avoid overwriting files
+            } else if ((data.reqid == 3) && (t.xprobe != null) && (t.xpath == null)) {
+                // Listing of a folder holding user folders: find the logged in user's folder
+                var p = t.xprobe, u = p.user.toLowerCase(), home = null;
+                for (var i in data.dir) { var n = data.dir[i].n, ln = n.toLowerCase(); if ((data.dir[i].t == 2) && ((ln == u) || ((home == null) && (ln.startsWith(u + '.'))))) { home = n; } }
+                if (home == null) { deskDropProbeNext(t); return; }
+                p.home = p.root + p.sep + home;
+                t.sendText({ action: 'ls', reqid: 4, path: p.home });
+            } else if ((data.reqid == 4) && (t.xprobe != null) && (t.xpath == null)) {
+                // Listing of the user's folder: use its Downloads (or Desktop) folder, else the user's folder itself
+                var p = t.xprobe, sub = null;
+                for (var i in data.dir) { if ((data.dir[i].t == 2) && (data.dir[i].n.toLowerCase() == p.sub.toLowerCase())) { sub = data.dir[i].n; } }
+                t.xpath = (sub != null) ? (p.home + p.sep + sub) : p.home;
+                t.xkind = (sub != null) ? p.sub.toLowerCase() : 'home';
+                t.sendText({ action: 'ls', reqid: 2, path: t.xpath });
+            } else if ((data.reqid == 2) && (t.xpath != null) && (t.xnames == null)) {
+                if (t.xtimer) { clearTimeout(t.xtimer); delete t.xtimer; }
+                if (data.dir == null) { deskDropDone(t, false, format("Could not open {0} on the remote device.", t.xpath)); return; }
+                var used = [];
+                for (var i in data.dir) { used.push(data.dir[i].n.toLowerCase()); }
+                t.xnames = [];
+                for (var i = 0; i < t.xfiles.length; i++) { t.xnames.push(deskDropUniqueName(t.xfiles[i].name, used)); }
+                p13startUpload(t.xfiles, { tunnel: t, path: t.xpath, names: t.xnames, drop: true, done: function (ok) { deskDropDone(t, ok); } });
+            }
+        }
+
+        // When the agent can't say where dropped files go, find the logged in user's Downloads (or Desktop) folder by listing
+        // folders, which every agent core can do. Why is shown with the result.
+        function deskDropFallback(t, why) {
+            if ((t != deskDropTunnel) || (t.xpath != null) || (t.xprobe != null)) return;
+            if (t.xacktimer) { clearTimeout(t.xacktimer); delete t.xacktimer; }
+            var user = ((desktopNode != null) && Array.isArray(desktopNode.users) && (desktopNode.users.length > 0)) ? desktopNode.users[0] : null;
+            if (typeof user != 'string') { deskDropDone(t, false, "Could not find a folder on the remote device for the dropped files." + '<br />' + EscapeHtml(why)); return; }
+            if (user.indexOf('\\') >= 0) { user = user.substring(user.indexOf('\\') + 1); } // DOMAIN\User
+            var win = isWindowsNode(desktopNode);
+            t.xnote = why;
+            t.xprobe = { user: user, sub: (t.xmode == 'desktop') ? 'Desktop' : 'Downloads', sep: (win ? '\\' : '/'), roots: (win ? ['C:\\Users'] : ['/Users', '/home']), why: why };
+            deskDropProbeNext(t);
+        }
+        function deskDropProbeNext(t) {
+            var p = t.xprobe;
+            if (p.roots.length == 0) { deskDropDone(t, false, "Could not find a folder on the remote device for the dropped files." + '<br />' + EscapeHtml(p.why)); return; }
+            p.root = p.roots.shift();
+            t.sendText({ action: 'ls', reqid: 3, path: p.root });
+        }
+
+        // Show the custom folder box when the custom drop folder is picked in the desktop settings
+        function d7dropFolderChanged() { QV('d7dropcustomdiv', d7dropfolder.value == 'custom'); }
+
+        // Add " (1)", " (2)"... before the extension until the name is not in the used list (lower case names)
+        function deskDropUniqueName(name, used) {
+            var dot = name.lastIndexOf('.'), base = (dot > 0) ? name.substring(0, dot) : name, ext = (dot > 0) ? name.substring(dot) : '', n = name;
+            for (var i = 1; used.indexOf(n.toLowerCase()) >= 0; i++) { n = base + ' (' + i + ')' + ext; }
+            used.push(n.toLowerCase());
+            return n;
+        }
+
+        // Finish a desktop drop upload: close its tunnel and show where the files went, or why they didn't
+        function deskDropDone(t, ok, msg) {
+            if ((t == null) || (t != deskDropTunnel)) return;
+            deskDropTunnel = null;
+            if (t.xtimer) { clearTimeout(t.xtimer); delete t.xtimer; }
+            if (t.xacktimer) { clearTimeout(t.xacktimer); delete t.xacktimer; }
+            if ((uploadFile != null) && (uploadFile.tunnel == t)) { p13uploadFileCancel(); }
+            if (xxdialogTag == 'deskdrop') { setDialogMode(0); }
+            try { t.Stop(); } catch (ex) { }
+            if (ok) {
+                msg = (t.xnames.length == 1) ? format("Uploaded {0} to {1}", t.xnames[0], t.xpath) : format("Uploaded {0} files to {1}", t.xnames.length, t.xpath);
+                if (t.xprobe != null) { msg += '<br /><span style="opacity:0.7;font-size:smaller">' + format("The agent could not give the folder, it was found from the logged in user ({0})", t.xnote) + '</span>'; }
+                else if ((t.xmode == 'auto') && (typeof t.xnote == 'string')) { msg += '<br /><span style="opacity:0.7;font-size:smaller">' + format("No folder window found where the files were dropped ({0})", t.xnote) + '</span>'; }
+            }
+            if (msg) {
+                QH('p11DeskConsoleMsg', msg); // format() escapes the names and paths
+                QV('p11DeskConsoleMsg', true);
+                if (p11DeskConsoleMsgTimer != null) { clearTimeout(p11DeskConsoleMsgTimer); }
+                p11DeskConsoleMsgTimer = setTimeout(p11clearConsoleMsg, 8000);
+            }
         }
 
         function p11fileDragLeave(e) {
@@ -10784,7 +11646,7 @@
             if ((features2 & 0x1000) == 0) x += '<input id=dlgClipSet type=button value="' + "Set Clipboard" + '" style=width:160px onclick=showDeskClipSet()>';
             x += '<div id=dlgClipStatus style="display:inline-block;margin-left:8px" ></div>';
             x += '<textarea id=d2clipText style="width:100%;height:184px;resize:none" maxlength=65535></textarea>';
-            x += '<input type=button value="Close" style=width:80px;float:right onclick=dialogclose(0)><div style=height:26px;margin-top:3px><span id=linuxClipWarn style=display:none>' + "Remote clipboard is valid for 60 seconds." + '</span>&nbsp;</div><div></div>';
+            x += '<input type=button value="' + "Close" + '" style=width:80px;float:right onclick=dialogclose(0)><div style=height:26px;margin-top:3px><span id=linuxClipWarn style=display:none>' + "Remote clipboard is valid for 60 seconds." + '</span>&nbsp;</div><div></div>';
             setDialogMode(2, "Remote Clipboard", 8, null, x, 'clipboard');
             Q('d2clipText').focus();
         }
@@ -11228,10 +12090,12 @@
             // Setup the terminal
             if ((terminalNode != currentNode) && (terminal != null)) {
                 if (terminalNode._id != currentNode._id) {
-                    terminal.Stop(); terminalNode = null; terminal = null;
+                    if (parkTerminal() == false) { terminal.Stop(); } // Keep the session in the background if allowed, otherwise disconnect it
+                    terminalNode = null; terminal = null;
                 }
             }
             terminalNode = currentNode;
+            if (terminal == null) { unparkTerminal(currentNode._id); } // Bring back a background session for this device
             updateTerminalButtons();
         }
 
@@ -11553,7 +12417,8 @@
                         xterm.open(Q('termarea3xdiv')); // termarea3x
                         xterm.onData(function (data) { if (terminal != null) { if (terminal.urlname == 'sshterminalrelay.ashx') { terminal.socket.send('~' + data); } else { terminal.sendText(data); } } })
                         if (xtermfit) { xtermfit.fit(); }
-                        xterm.onTitleChange(function (title) { QH('termtitle', ' - ' + EscapeHtml(title)); });
+                        var thisXterm = xterm;
+                        xterm.onTitleChange(function (title) { if (thisXterm === xterm) { QH('termtitle', ' - ' + EscapeHtml(title)); } }); // Ignore background terminals
                         xterm.onResize(function (size) {
                             // Despam resize
                             if (xtermResizeTimer) clearTimeout(xtermResizeTimer);
@@ -11687,11 +12552,13 @@
             // Setup the files tab
             if ((filesNode != currentNode) && (files != null)) {
                 if (filesNode._id != currentNode._id) {
-                    files.Stop(); filesNode = null; files = null;
+                    if (parkFiles() == false) { files.Stop(); } // Keep the session in the background if allowed, otherwise disconnect it
+                    filesNode = null; files = null;
                 }
             }
             var samenode = (filesNode == currentNode);
             filesNode = currentNode;
+            if (files == null) { unparkFiles(currentNode._id); } // Bring back a background session for this device
             var online = ((filesNode.conn & 1) != 0) || (filesNode.mtype == 3); // If Agent (1) connected, enable Terminal
             QE('p13Connect', online);
             QE('p13Connects', online);
@@ -11699,6 +12566,7 @@
             QV('p13Connects', ((features2 & 0x200) != 0) && (filesNode.agent != null) && (filesNode.agent.id != 3) && (filesNode.agent.id != 4) && ((features2 & 0x800000) == 0));
             QV('p13Disconnect', files != null);
             p13setActions();
+            if ((fileCommander != null) && (files == null)) { fileCommander.onDisconnect(); } // Clear the device panes of the previous device
         }
 
         function onFilesStateChange(xfiles, state) {
@@ -11723,8 +12591,9 @@
                     QV('filesRecordIcon', false);
                     p13setActions();
                     if (files != null) { files.Stop(); files = null; }
+                    if (fileCommander != null) { fileCommander.onDisconnect(); }
                     if (xxdialogTag == 'fileMsgDialog') { setDialogMode(0); }
-                    if (uploadFile != null) { p13uploadFileTransferDone(); uploadFile = null; }
+                    if ((uploadFile != null) && (uploadFile.tunnel == xfiles)) { p13uploadFileTransferDone(false); }
                     break;
                 case 3:
                     p13filetreelocation = [];
@@ -11736,6 +12605,7 @@
                         p13filetreelocation = p13targetpath.split('/');
                         files.sendText({ action: 'ls', reqid: 1, path: p13targetpath });
                         if (files.serverIsRecording == true) { QV('filesRecordIcon', true); }
+                        if (fileCommander != null) { fileCommander.onConnect(); }
                     }
                     break;
                 default:
@@ -12438,14 +13308,67 @@
         var p13targetpath = null;
         var p13filetreelocation = [];
 
+        //
+        // FILE COMMANDER (dual pane view, see scripts/filecommander.js)
+        //
+
+        var fileCommander = null;
+        function p13setupCommander() {
+            if ((typeof FileCommander == 'undefined') || (Q('p13commander') == null)) { QV('p13CommanderButton', false); return; }
+            var config = {}; // The domain's fileCommander settings from config.json
+            try { config = JSON.parse(decodeURIComponent('{{{fileCommander}}}')); } catch (ex) { }
+            fileCommander = FileCommander.create({
+                root: Q('p13commander'),
+                config: config,
+                send: function (x) { if (files != null) { files.sendText(x); } },
+                sendBinary: function (x) { if (files != null) { files.send(x); } },
+                isConnected: function () { return (files != null) && (files.State == 3); },
+                isWindows: function () { return (filesNode != null) && isWindowsNode(filesNode); },
+                isSftp: function () { return (files != null) && (files.contype == 2); },
+                isMac: function () { return (filesNode != null) && isMacNode(filesNode); },
+                deviceUsers: function () { return (filesNode != null) ? filesNode.users : null; }, // Logged in users the agent reported, used to find their folders
+                nodeId: function () { return (filesNode != null) ? filesNode._id : null; },
+                nodeName: function () { return (filesNode != null) ? filesNode.name : ''; },
+                chunkSize: function () { return attemptWebRTC ? 16384 : 65536; },
+                formatDate: function (d) { return d.toLocaleString(args.locale); },
+                downloadUrl: function (path) {
+                    if ((filesNode == null) || (filesNode.mtype == 3) || (files == null) || (files.contype == 2)) return null; // Pulled through the files tunnel instead
+                    return 'devicefile.ashx?c=' + authCookie + '&m=' + filesNode.meshid.split('/')[2] + '&n=' + filesNode._id.split('/')[2] + '&f=' + encodeURIComponentEx(path);
+                },
+                downloadFile: function (url, name) { downloadFile(url, encodeURIComponentEx(name)); },
+                openOnDevice: function (path, isDir) { if (files != null) { files.sendText({ action: 'open', reqid: 1, path: path, dir: isDir }); } },
+                serverFiles: function () { // The "My Files" tree on the server, null when the account cannot use it
+                    if (((features & 8) != 0) || (userinfo == null) || ((userinfo.siteadmin & 8) == 0)) return null;
+                    return filetree;
+                },
+                serverSend: function (x) { meshserver.send(x); },
+                deviceConfig: function () { return (filesNode != null) ? filesNode.filecommander : null; }, // This device's own locations, set below
+                canEditDevice: function () { return (filesNode != null) && ((GetNodeRights(filesNode) & 4) != 0); }, // MESHRIGHT_MANAGECOMPUTERS, as the server checks
+                saveDeviceConfig: function (settings) {
+                    if (filesNode == null) return;
+                    if (settings == null) { delete filesNode.filecommander; } else { filesNode.filecommander = settings; } // Shown right away, the server sends the change to everyone else
+                    meshserver.send({ action: 'changedevice', nodeid: filesNode._id, filecommander: settings });
+                },
+                onActiveChanged: function (active) {
+                    var rows = Q('p13toolbar').rows;
+                    rows[1].style.display = rows[2].style.display = (active ? 'none' : '');
+                    QV('p13filetable', !active);
+                    QV('p13toolbarBottom', !active);
+                    Q('p13CommanderButton').value = active ? "Classic View" : "Commander";
+                }
+            });
+        }
+        function p13toggleCommander() { if (fileCommander != null) { fileCommander.toggle(); } }
+
         function p13fileOperationDialogEx(b) { if ((b == 0) && (files != null)) { files.sendText({ action: 'cancel' }); } }
 
         function p13gotFiles(data) {
-            if ((data.length > 0) && (data.charCodeAt(0) != 123)) { p13gotDownloadBinaryData(data); return; } // This is ok because 4 first bytes is a control value.
+            if ((data.length > 0) && (data.charCodeAt(0) != 123)) { if ((fileCommander != null) && fileCommander.processBinaryString(data)) return; p13gotDownloadBinaryData(data); return; } // This is ok because 4 first bytes is a control value.
             //console.log('p13gotFiles', data);
             try { data = JSON.parse(decode_utf8(data)); } catch (ex) {
                 try { data = JSON.parse(data); } catch (ex) { console.log('Unable to parse: ' + data); return; }
             }
+            if ((fileCommander != null) && fileCommander.processData(data)) return; // Response to a File Commander request
             if (data.action == 'download') { p13gotDownloadCommand(data); return; }
 
             // Find file result
@@ -12717,6 +13640,26 @@
         }
 
         var p13sortorder;
+
+        // Files sort order: 'filesSortDefault' is 0 to remember the last selection, or 1 to 6 to always start with that sort order.
+        function p13getSortSetting(name) { var v = parseInt(getstore(name, 0)); return ((v >= 1) && (v <= 6)) ? v : 0; }
+        function p13applySortSetting() { var v = p13getSortSetting('filesSortDefault'); if (v == 0) { v = p13getSortSetting('filesSort'); } Q('p13sortdropdown').value = (v == 0) ? 1 : v; }
+        function p13sortChanged() { putstore('filesSort', Q('p13sortdropdown').value); p13updateFiles(); }
+
+        function p13showFilesSettings() {
+            if (xxdialogMode) return;
+            var sorts = ["Sort by name", "Sort by size", "Sort by date", "Descend by name", "Descend by size", "Descend by date"], current = p13getSortSetting('filesSortDefault');
+            var x = '<option value=0' + ((current == 0) ? ' selected' : '') + '>' + "Remember last selection" + '</option>';
+            for (var i = 0; i < sorts.length; i++) { x += '<option value=' + (i + 1) + ((current == (i + 1)) ? ' selected' : '') + '>' + sorts[i] + '</option>'; }
+            x = addHtmlValue("Default sort", '<select id=d2filesSortDefault style=width:230px>' + x + '</select>');
+            setDialogMode(2, "Files Settings", 3, p13showFilesSettingsEx, x);
+        }
+
+        function p13showFilesSettingsEx() {
+            var v = parseInt(Q('d2filesSortDefault').value);
+            putstore('filesSortDefault', '' + v);
+            if (v != 0) { Q('p13sortdropdown').value = v; putstore('filesSort', '' + v); p13updateFiles(); }
+        }
         function p13sort_filename(a, b) { if (a.ln > b.ln) return (1 * p13sortorder); if (a.ln < b.ln) return (-1 * p13sortorder); return 0; }
         function p13sort_timestamp(a, b) { if (a.d > b.d) return (1 * p13sortorder); if (a.d < b.d) return (-1 * p13sortorder); return 0; }
         function p13sort_bysize(a, b) { if (a.s == b.s) return p13sort_filename(a, b); return (((a.s - b.s)) * p13sortorder); }
@@ -12743,7 +13686,7 @@
         }
 
         function p13setActions() {
-            var advancedFeatures = ((currentNode.agent != null) && (currentNode.agent.id != 14)); // Reduce file feature on some devices.
+            var advancedFeatures = ((currentNode.agent != null) && ((currentNode.agent.id != 14 && currentNode.agent.id != 46))); // Reduce file feature on some devices.
             if (p13filetree == null) {
                 QE('p13DeleteFileButton', false);
                 QE('p13NewFolderButton', false);
@@ -12767,10 +13710,10 @@
                 var cc = p13getFileSelCount(), tc = p13getFileCount(), sfc = p13getFileSelCount(false); // In order: number of entires selected, number of total entries, number of selected entires that are files (not folders)
                 var winAgent = isWindowsNode(currentNode);
                 QE('p13DeleteFileButton', (cc > 0) && ((p13filetreelocation.length > 0) || (winAgent == false)));
-                QE('p13NewFolderButton', advancedFeatures && ((p13filetreelocation.length > 0) || (winAgent == false)));
-                QE('p13UploadButton', ((p13filetreelocation.length > 0) || (winAgent == false) || (currentNode.agent.id == 14)));
+                QE('p13NewFolderButton', ((advancedFeatures && ((p13filetreelocation.length > 0) || (winAgent == false))) || ((currentNode.agent != null) && (currentNode.agent.id == 46) && (p13filetreelocation.length > 0))));
+                QE('p13UploadButton', ((p13filetreelocation.length > 0) || (winAgent == false) || ((currentNode.agent.id == 14 || currentNode.agent.id == 46))));
                 QE('p13NewFileButton', advancedFeatures && ((p13filetreelocation.length > 0) || (winAgent == false)));
-                QE('p13RenameFileButton', advancedFeatures && (cc == 1) && ((p13filetreelocation.length > 0) || (winAgent == false)));
+                QE('p13RenameFileButton', ((advancedFeatures && ((p13filetreelocation.length > 0) || (winAgent == false))) || ((currentNode.agent != null) && (currentNode.agent.id == 46) && (p13filetreelocation.length > 0))) && (cc == 1));
                 QE('p13ViewFileButton', advancedFeatures && (cc == 1) && (sfc == 1) && ((p13filetreelocation.length > 0) || (winAgent == false)));
                 QE('p13SelectAllButton', tc > 0);
                 Q('p13SelectAllButton').value = (cc > 0 ? "Select None" : "Select All");
@@ -12936,6 +13879,12 @@
 
         var gdownloadFile; // Global state for file download
 
+        // File transfer tuning: number of blocks in flight and the block size, in both directions. Many blocks in flight
+        // keep high latency links busy. WebRTC data channels keep 16 KB messages.
+        var filesTransferWindow = 64;
+        function filesTransferBlockSize(tunnel) { return ((tunnel != null) && (tunnel.webrtc != null)) ? 16384 : 65536; }
+        function filesTransferSpeed(bytesPerSecond) { return (bytesPerSecond >= 1048576) ? format("{0} MB/s", (bytesPerSecond / 1048576).toFixed(1)) : format("{0} KB/s", Math.round(bytesPerSecond / 1024)); }
+
         // Called by the html page to start a download, arguments are: path, file name and file size.
         function p13downloadfile(x, y, z, tag) {
             if (xxdialogMode || !files) return;
@@ -12952,7 +13901,7 @@
         function p13gotDownloadCommand(cmd) {
             //console.log('p13gotDownloadCommand', cmd);
             if ((gdownloadFile == null) || (cmd.id != gdownloadFile.id)) return;
-            if (cmd.sub == 'start') { gdownloadFile.state = 1; files.sendText({ action: 'download', sub: 'startack', id: gdownloadFile.id }); }
+            if (cmd.sub == 'start') { gdownloadFile.state = 1; files.sendText({ action: 'download', sub: 'startack', id: gdownloadFile.id, ack: filesTransferWindow, bs: filesTransferBlockSize(files) }); }
             else if (cmd.sub == 'cancel') { gdownloadFile = null; setDialogMode(0); }
         }
 
@@ -13107,11 +14056,13 @@
             }
         }
 
-        function p13uploadFileContinue(b, files) {
-            uploadFile = {};
-            uploadFile.xpath = p13filetreelocation.join('/');
-            uploadFile.xfiles = files;
-            uploadFile.xfilePtr = -1;
+        function p13uploadFileContinue(b, xfiles) { p13startUpload(xfiles, { tunnel: files, path: p13filetreelocation.join('/'), resume: true }); }
+
+        // Upload a list of files. Options: tunnel (files tunnel to use), path (target folder), names (target file names, defaults
+        // to the file names), resume (resume partial uploads using the Files tab listing), drop (files dropped on the remote desktop),
+        // done (called as done(ok) once all files are uploaded, or the upload failed or was canceled).
+        function p13startUpload(xfiles, options) {
+            uploadFile = { tunnel: options.tunnel, xpath: options.path, xfiles: xfiles, xnames: options.names, xresume: options.resume, xdrop: options.drop, xdone: options.done, xfilePtr: -1 };
             setDialogMode(2, "Upload File", 10, p13uploadFileCancel, '<div id=p13dfileName>' + "Connecting..." + '</div><br /><progress id=d2progressBar style="display:block;width:100%;margin-bottom:5px" value=0 max=0></progress><div id=d2progressLabel style="text-align:center;margin-top:5px">0%</div>');
             p13uploadNextFile();
         }
@@ -13137,42 +14088,60 @@
                 uploadFile.blocksInFlight = 0;
                 uploadFile.uploadComplete = false;
                 uploadFile.uploaddoneSent = false;
+                delete uploadFile.xfile;
+                delete uploadFile.xdata;
+                delete uploadFile.xbuf;
                 var file = uploadFile.xfiles[uploadFile.xfilePtr];
-                QH('p13dfileName', EscapeHtml(file.name));
+                var name = uploadFile.xname = ((uploadFile.xnames != null) ? uploadFile.xnames[uploadFile.xfilePtr] : file.name);
+                QH('p13dfileName', EscapeHtml(name));
                 Q('d2progressBar').max = file.size;
                 Q('d2progressBar').value = 0;
                 Q('d2progressLabel').textContent = '0%';
+                var cmd = { action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: name };
+                if (uploadFile.xdrop) { cmd.drop = true; }
                 if (file.xdata == null) {
                     uploadFile.xfile = file;
+                    cmd.size = file.size;
                     // If the remote file already exists and is smaller then our file, see if we can resume the trasfer
                     var f = null;
-                    for (var i in p13filetree.dir) { if (p13filetree.dir[i].n == file.name) { f = p13filetree.dir[i]; } }
+                    if (uploadFile.xresume && (p13filetree != null)) { for (var i in p13filetree.dir) { if (p13filetree.dir[i].n == name) { f = p13filetree.dir[i]; } } }
                     if ((f != null) && (f.s <= uploadFile.xfile.size)) {
-                        performHashOnFile(uploadFile.xfile, function(hash) { files.sendText(JSON.stringify({ action: 'uploadhash', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: file.name, tag: { h: hash.toUpperCase(), s: f.s, skip: f.s == uploadFile.xfile.size } })); });
+                        var x = uploadFile;
+                        // Hash the part of our file that is already on the remote device: if it matches, only the rest is sent
+                        performHashOnFile(uploadFile.xfile.slice(0, f.s), function(hash) {
+                            if (uploadFile != x) return;
+                            if (hash == null) { x.tunnel.sendText(JSON.stringify(cmd)); return; } // Can't hash, upload the whole file
+                            x.tunnel.sendText(JSON.stringify({ action: 'uploadhash', reqid: x.xfilePtr, path: x.xpath, name: name, tag: { h: hash.toUpperCase(), s: f.s, skip: f.s == x.xfile.size } }));
+                        });
                     } else {
-                        files.sendText(JSON.stringify({ action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: file.name, size: uploadFile.xfile.size }));
+                        uploadFile.tunnel.sendText(JSON.stringify(cmd));
                     }
                 } else {
                     // Data already loaded
                     uploadFile.xdata = file.xdata;
-                    files.sendText(JSON.stringify({ action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: file.name, size: uploadFile.xdata.byteLength }));
+                    uploadFile.xbuf = (file.xdata instanceof ArrayBuffer) ? new Uint8Array(file.xdata) : new Uint8Array(file.xdata.buffer, file.xdata.byteOffset, file.xdata.byteLength);
+                    uploadFile.xbufStart = 0;
+                    cmd.size = uploadFile.xbuf.byteLength;
+                    uploadFile.tunnel.sendText(JSON.stringify(cmd));
                 }
             } else {
-                p13uploadFileTransferDone();
+                p13uploadFileTransferDone(true);
             }
         }
 
         // Used to cancel the entire transfer.
         function p13uploadFileCancel(button, tag) {
-            if (uploadFile != null) { files.sendText(JSON.stringify({ action: 'uploadcancel', reqid: uploadFile.xfilePtr })); uploadFile = null; }
-            p13uploadFileTransferDone();
+            if (uploadFile != null) { uploadFile.tunnel.sendText(JSON.stringify({ action: 'uploadcancel', reqid: uploadFile.xfilePtr })); }
+            p13uploadFileTransferDone(false);
         }
 
-        // Used to cancel the entire transfer.
-        function p13uploadFileTransferDone() {
+        // Called when all files are uploaded (ok is true), or the transfer stopped.
+        function p13uploadFileTransferDone(ok) {
+            var x = uploadFile;
             uploadFile = null;
             setDialogMode(0);
-            p13folderup(9999);
+            if ((x == null) || (x.tunnel == files)) { p13folderup(9999); }
+            if ((x != null) && (x.xdone != null)) { x.xdone(ok === true); }
         }
 
         function p13gotFilesBinary(data) {
@@ -13186,6 +14155,7 @@
                 p13gotFiles(binStr);
                 return;
             }
+            if ((fileCommander != null) && fileCommander.processBinary(data)) return;
             if (!gdownloadFile || gdownloadFile.state == 0) return;
             if (data.length > 4) {
                 var payload = data.subarray(4);
@@ -13226,20 +14196,20 @@
         // Receive upload ack from the mesh agent, use this to keep sending more data
         function p13gotUploadData(cmd) {
             if ((uploadFile == null) || (parseInt(uploadFile.xfilePtr) != parseInt(cmd.reqid))) { return; }
-            var ts = new Date().toISOString();
             if (cmd.action == 'uploadack' && uploadFile.uploaddoneSent) { return; }
             switch (cmd.action) {
                 case 'uploadstart':
                     uploadFile.blocksInFlight = 0;
                     uploadFile.uploadComplete = false;
+                    uploadFile.xstartTime = Date.now();
+                    uploadFile.xstartPtr = uploadFile.xptr;
                     p13uploadNextPart();
                     break;
                 case 'uploadack':
-                    if (uploadFile.uploaddoneSent) { break; }
                     if (uploadFile.blocksInFlight > 0) { uploadFile.blocksInFlight--; }
                     if (uploadFile.blocksInFlight == 0 && uploadFile.uploadComplete) {
                         uploadFile.uploaddoneSent = true;
-                        files.sendText(JSON.stringify({ action: 'uploaddone', reqid: uploadFile.xfilePtr }));
+                        uploadFile.tunnel.sendText(JSON.stringify({ action: 'uploaddone', reqid: uploadFile.xfilePtr }));
                     } else {
                         p13uploadNextPart();
                     }
@@ -13247,23 +14217,23 @@
                 case 'uploaddone':
                     Q('d2progressBar').value = uploadFile.xfile ? uploadFile.xfile.size : uploadFile.xdata.byteLength;
                     Q('d2progressLabel').textContent = "Upload complete. Remote device saving file to disk...";
-                    p13folderup(9999); // Refresh file list after each file
+                    if (uploadFile.tunnel == files) { p13folderup(9999); } // Refresh file list after each file
                     if (uploadFile.xfiles.length > uploadFile.xfilePtr + 1) { p13uploadNextFile(); }
-                    else { p13uploadFileTransferDone(); }
+                    else { p13uploadFileTransferDone(true); }
                     break;
                 case 'uploaderror': { p13uploadFileCancel(); break; }
                 case 'uploadhash': {
                     var file = uploadFile.xfiles[uploadFile.xfilePtr];
                     if (file) {
-                        if (cmd.tag.h === cmd.hash) {
+                        if ((typeof cmd.hash == 'string') && (cmd.tag.h === cmd.hash.toUpperCase())) {
                             if (cmd.tag.skip) {
                                 p13uploadNextFile();
                             } else {
                                 uploadFile.xptr = cmd.tag.s;
-                                files.sendText(JSON.stringify({ action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: file.name, size: uploadFile.xfile.size, append: true }));
+                                uploadFile.tunnel.sendText(JSON.stringify({ action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: uploadFile.xname, size: uploadFile.xfile.size, append: true }));
                             }
                         } else {
-                            files.sendText(JSON.stringify({ action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: file.name, size: uploadFile.xfile.size, append: false }));
+                            uploadFile.tunnel.sendText(JSON.stringify({ action: 'upload', reqid: uploadFile.xfilePtr, path: uploadFile.xpath, name: uploadFile.xname, size: uploadFile.xfile.size, append: false }));
                         }
                     }
                     break;
@@ -13271,70 +14241,48 @@
             }
         }
 
-        // Push the next part of the file into the websocket. If dataPriming is true, push more data only if it's not the last block of the file.
+        // Push file data into the tunnel, keeping up to filesTransferWindow blocks in flight. Files are read in 4 MB slices
+        // and sent in blocks of filesTransferBlockSize(). Each upload ack from the agent calls this again.
         function p13uploadNextPart() {
-            if (uploadFile == null) return;
-            if (uploadFile.xdata && uploadFile.xptr >= uploadFile.xdata.byteLength) return;
-            if (uploadFile.xfile && uploadFile.xptr >= uploadFile.xfile.size) return;
-            var windowSize = 8;
-            var chunkSize = attemptWebRTC ? 16384 : 65536;
-            if (uploadFile.xdata) {
-                var data = uploadFile.xdata, start = uploadFile.xptr;
-                if (start >= data.byteLength) {
-                    files.sendText(JSON.stringify({ action: 'uploaddone', reqid: uploadFile.xfilePtr }));
+            if ((uploadFile == null) || uploadFile.uploadComplete) return;
+            var total = (uploadFile.xdata != null) ? uploadFile.xbuf.byteLength : uploadFile.xfile.size;
+            while ((uploadFile.blocksInFlight < filesTransferWindow) && (uploadFile.xptr < total)) {
+                if ((uploadFile.xbuf == null) || (uploadFile.xptr < uploadFile.xbufStart) || (uploadFile.xptr >= (uploadFile.xbufStart + uploadFile.xbuf.byteLength))) {
+                    // Read the next slice of the file, then continue
+                    if (uploadFile.xreader != null) return;
+                    var x = uploadFile, start = uploadFile.xptr, reader = new FileReader();
+                    x.xreader = reader;
+                    reader.onerror = function (err) { console.log(err); if (uploadFile == x) { p13uploadFileCancel(); } }
+                    reader.onload = function () {
+                        if (uploadFile != x) return;
+                        delete x.xreader;
+                        x.xbuf = new Uint8Array(reader.result);
+                        x.xbufStart = start;
+                        p13uploadNextPart();
+                    }
+                    reader.readAsArrayBuffer(uploadFile.xfile.slice(start, Math.min(start + 4194304, total)));
                     return;
-                } else {
-                    var end = uploadFile.xptr + (attemptWebRTC ? 16384 : 65536);
-                    if (end > data.byteLength) { end = data.byteLength; }
-                    var dataslice = new Uint8Array(data.slice(start, end))
-                    if ((dataslice[0] == 123) || (dataslice[0] == 0)) {
-                        var datapart = new Uint8Array(end - start + 1);
-                        datapart.set(dataslice, 1); // Add a zero char at the start of the send, this will indicate that it's not a JSON command.
-                        files.send(datapart);
-                        uploadFile.blocksInFlight++;
-                    } else {
-                        files.send(dataslice); // The data does not start with 0 or 123 "{" so it can't be confused for JSON.
-                        uploadFile.blocksInFlight++;
-                    }
-                    uploadFile.xptr = end;
-                    var total = uploadFile.xfile ? uploadFile.xfile.size : data.byteLength;
-                    Q('d2progressBar').value = Math.min(end, total - 1);
-                    Q('d2progressLabel').textContent = Math.min(99, Math.round((Math.min(end, total - 1) / total) * 100)) + '%';
-                    if (uploadFile.xptr >= data.byteLength) {
-                        uploadFile.uploadComplete = true;
-                    } else if (uploadFile.blocksInFlight < windowSize) { p13uploadNextPart(); }
                 }
-            } else if (uploadFile.xfile) {
-                if (uploadFile.xreader != null) return;
-                if (uploadFile.xptr >= uploadFile.xfile.size) return;
-                var end = uploadFile.xptr + (attemptWebRTC ? 16384 : 65536);
-                if (end > uploadFile.xfile.size) { end = uploadFile.xfile.size; }
-                uploadFile.xreader = new FileReader();
-                uploadFile.xreader.onerror = function (err) { console.log(err); }
-                uploadFile.xreader.onload = function () {
-                    var data = uploadFile.xreader.result;
-                    delete uploadFile.xreader;
-                    if (data == null) return;
-                    var dataslice = new Uint8Array(data)
-                    if ((dataslice[0] == 123) || (dataslice[0] == 0)) {
-                        var datapart = new Uint8Array(data.byteLength + 1);
-                        datapart.set(dataslice, 1); // Add a zero char at the start of the send, this will indicate that it's not a JSON command.
-                        files.send(datapart);
-                        uploadFile.blocksInFlight++;
-                    } else {
-                        files.send(dataslice); // The data does not start with 0 or 123 "{" so it can't be confused for JSON.
-                        uploadFile.blocksInFlight++;
-                    }
-                    uploadFile.xptr = end;
-                    Q('d2progressBar').value = Math.min(end, uploadFile.xfile.size - 1);
-                    Q('d2progressLabel').textContent = Math.min(99, Math.round((Math.min(end, uploadFile.xfile.size - 1) / uploadFile.xfile.size) * 100)) + '%';
-                    if (uploadFile.xptr >= uploadFile.xfile.size) {
-                        uploadFile.uploadComplete = true;
-                    } else {
-                        if (uploadFile.blocksInFlight < windowSize) { p13uploadNextPart(); }
-                    }
-                };
-                uploadFile.xreader.readAsArrayBuffer(uploadFile.xfile.slice(uploadFile.xptr, end));
+                var end = Math.min(uploadFile.xptr + filesTransferBlockSize(uploadFile.tunnel), uploadFile.xbufStart + uploadFile.xbuf.byteLength);
+                var block = uploadFile.xbuf.subarray(uploadFile.xptr - uploadFile.xbufStart, end - uploadFile.xbufStart);
+                if ((block[0] == 123) || (block[0] == 0)) {
+                    // Add a zero char at the start of the send, this will indicate that it's not a JSON command.
+                    var escaped = new Uint8Array(block.byteLength + 1);
+                    escaped.set(block, 1);
+                    block = escaped;
+                }
+                uploadFile.tunnel.send(block); // The data does not start with 0 or 123 "{" so it can't be confused for JSON.
+                uploadFile.blocksInFlight++;
+                uploadFile.xptr = end;
+            }
+            var shown = Math.min(uploadFile.xptr, total - 1), label = Math.min(99, Math.round((shown / total) * 100)) + '%';
+            var seconds = (Date.now() - uploadFile.xstartTime) / 1000;
+            if (seconds > 1) { label += ', ' + filesTransferSpeed((uploadFile.xptr - uploadFile.xstartPtr) / seconds); }
+            Q('d2progressBar').value = shown;
+            Q('d2progressLabel').textContent = label;
+            if (uploadFile.xptr >= total) {
+                uploadFile.uploadComplete = true;
+                if (uploadFile.blocksInFlight == 0) { uploadFile.uploaddoneSent = true; uploadFile.tunnel.sendText(JSON.stringify({ action: 'uploaddone', reqid: uploadFile.xfilePtr })); } // Empty file, nothing to wait for
             }
         }
 
@@ -13575,7 +14523,7 @@
                     var str = '';
                     if (node.agent.id <= agentsStr.length) { str = agentsStr[node.agent.id]; } else { str = agentsStr[0]; }
                     if (node.agent.ver != 0) { str += ' v' + node.agent.ver; }
-                    if (node.agent.id == 14) { str = EscapeHtml(node.agent.core); }
+                    if ((node.agent.id == 14 || node.agent.id == 46)) { str = EscapeHtml(node.agent.core); }
                     x += addDetailItem("Mesh Agent", str);
                 }
                 if (node._id) { x += addDetailItem("Node ID", EscapeHtml(node._id.split('/')[2])); }
@@ -13754,6 +14702,7 @@
                 if (ident.board_version) { x += addDetailItem("Version", EscapeHtml(ident.board_version), s); }
                 if (ident.product_uuid) { x += addDetailItem("Identifier", EscapeHtml(ident.product_uuid), s); }
                 if (ident.cpu_name) { x += addDetailItem("CPU", EscapeHtml(ident.cpu_name).split('(TM)').join('&trade;').split('(R)').join('&reg;'), s); }
+                if (ident.cpu_sockets) { x += addDetailItem("CPU Sockets", EscapeHtml(ident.cpu_sockets), s); }
                 if (Array.isArray(ident.gpu_name)) { ident.gpu_name = ident.gpu_name.filter(function (x) { return x != null; }); }
                 if (ident.gpu_name) {  for (var i in ident.gpu_name) { x += addDetailItem("GPU", EscapeHtml(ident.gpu_name[i]).split('(TM)').join('&trade;').split('(R)').join('&reg;'), s); } }
                 if (x != '') { sections.push({ name: "Motherboard", html: x, img: 'motherboard64.png'}); }
@@ -15145,7 +16094,7 @@
             } else {
                 // Create a list of all mobile devices
                 var mobileDevices = [];
-                for (var i in nodes) { var node = nodes[i]; if ((node.agent != null) && (node.agent.id == 14) && (node.pmt == 1) && (GetNodeRights(node) == 0xFFFFFFFF)) { mobileDevices.push(node); } }
+                for (var i in nodes) { var node = nodes[i]; if ((node.agent != null) && ((node.agent.id == 14 || node.agent.id == 46)) && (node.pmt == 1) && (GetNodeRights(node) == 0xFFFFFFFF)) { mobileDevices.push(node); } }
                 if (mobileDevices.length == 0) {
                     // No mobile devices found
                     setDialogMode(2, "Authentication Device", 1, null, "In order to use push notification authentication, a mobile device must be setup in your account with full rights.");
@@ -15745,6 +16694,7 @@
             var x = '';
             if ((args.hide & 8) != 0) { x += addHtmlValue("Name", mname); } // If title bar is hidden, display the mesh name here
             x += addHtmlValue("Description", addLinkConditional(((currentMesh.desc && currentMesh.desc != '')?EscapeHtml(currentMesh.desc):('<i>' + "None" + '</i>')), 'p20editmesh(2)', (meshrights & 1) != 0));
+            if (currentMesh.mtype == 2) { x += addHtmlValue("Auto Tags", addLinkConditional(((currentMesh.autotagcfg != null) ? EscapeHtml(autoTagsSummary(currentMesh.autotagcfg)) : ('<i>' + "None" + '</i>')), 'showAutoTagsDialogMesh()', (meshrights & 1) != 0)); }
 
             // Display group type
             x += addHtmlValue("Type", meshtype);
@@ -17776,12 +18726,13 @@
             sortedUsers.sort(nameSort);
 
             // Get search
-            var userSearch = Q('UserSearchInput').value.toLowerCase();
+            var userSearch = Q('UserSearchInput').value.toLowerCase().trim();
             var emailSearch = userSearch;
             if (userSearch.startsWith('email:')) { userSearch = null; emailSearch = emailSearch.substring(6); }
             else if (userSearch.startsWith('name:')) { emailSearch = null; userSearch = userSearch.substring(5); }
             else if (userSearch.startsWith('e:')) { userSearch = null; emailSearch = emailSearch.substring(2); }
             else if (userSearch.startsWith('n:')) { emailSearch = null; userSearch = userSearch.substring(2); }
+            var userRx = getDeviceNameMatcher((userSearch != null) ? userSearch.trim() : ''), emailRx = getDeviceNameMatcher((emailSearch != null) ? emailSearch.trim() : '');
 
             // Display the users using the sorted list
             var x = '<table class=p3usersTable cellpadding=0 cellspacing=0>', addHeader = true;
@@ -17796,8 +18747,8 @@
                 var user = sortedUsers[i], sessions = null;
                 if (wssessions != null) { sessions = wssessions[user._id]; }
                 if ((sessions != null) &&
-                    ((userSearch != null) && ((userSearch == '') || (user.name.toLowerCase().indexOf(userSearch) >= 0)) ||
-                    ((emailSearch != null) && ((user.email != null) && (user.email.toLowerCase().indexOf(emailSearch) >= 0))))
+                    ((userSearch != null) && ((userSearch == '') || userRx.test(user.name)) ||
+                    ((emailSearch != null) && emailRx.test(user.email)))
                     ) {
                     if (maxUsers > 0) {
                         if (addHeader) { x += '<tr><td class=userTableHeader colspan=4>' + "Online Users"; addHeader = false; }
@@ -17814,8 +18765,8 @@
                 var user = sortedUsers[i], sessions = null;
                 if (wssessions != null) { sessions = wssessions[user._id]; }
                 if ((sessions == null) &&
-                    ((userSearch != null) && ((userSearch == '') || (user.name.toLowerCase().indexOf(userSearch) >= 0)) ||
-                    ((emailSearch != null) && ((user.email != null) && (user.email.toLowerCase().indexOf(emailSearch) >= 0))))
+                    ((userSearch != null) && ((userSearch == '') || userRx.test(user.name)) ||
+                    ((emailSearch != null) && emailRx.test(user.email)))
                     ) {
                     if (maxUsers > 0) {
                         if (addHeader) { x += '<tr><td class=userTableHeader colspan=4>' + "Offline Users"; addHeader = false; }
@@ -22173,6 +23124,162 @@
             var outputArray = new Uint8Array(rawData.length);
             for (var i = 0; i < rawData.length; ++i) { outputArray[i] = rawData.charCodeAt(i); }
             return outputArray;
+        }
+
+        //
+        // Active Sessions panel. Shown at the top of the devices list, lists every device that currently has
+        // remote sessions (desktop, terminal, files...) open, across all device groups. Enabled with
+        // "activeSessionsPanel" in the domain section of config.json. Each user picks "My sessions" or,
+        // when allowed by the server, "All users", and can collapse the panel. Both choices are saved in
+        // the user's web state so they follow the user across browsers.
+        //
+
+        var activeSessionsTypes = { multidesk: "Desktop", kvm: "Desktop", terminal: "Terminal", files: "Files", registry: "Registry", tcp: "TCP", udp: "UDP" };
+
+        function getActiveSessionsScope() {
+            if ((activeSessionsPanel == null) || (activeSessionsPanel.enabled !== true)) return null;
+            var scope = getstore('activeSessionsScope', activeSessionsPanel.defaultScope);
+            if ((scope != 'all') || (activeSessionsPanel.canSeeAll !== true)) { scope = 'own'; }
+            return scope;
+        }
+
+        // Returns a list of { node, users: { userid: [types] } } for all devices with sessions in the given scope
+        function getActiveSessionsList(scope) {
+            var r = [];
+            if (nodes == null) return r;
+            for (var i in nodes) {
+                var node = nodes[i], users = {}, found = false;
+                if (node.sessions == null) continue;
+                for (var t in activeSessionsTypes) {
+                    if ((t == 'kvm') && (node.sessions.multidesk != null)) continue; // Multi-desktop sessions supersede the KVM list
+                    var s = node.sessions[t];
+                    if ((s == null) || (typeof s != 'object')) continue;
+                    for (var userid in s) {
+                        if ((typeof userid != 'string') || (userid.startsWith('user/') == false)) continue; // Skip "busy" and other non-user entries
+                        if ((scope != 'all') && (userid != userinfo._id)) continue;
+                        if (users[userid] == null) { users[userid] = { labels: [], kinds: [], protocols: [] }; }
+                        if (users[userid].labels.indexOf(activeSessionsTypes[t]) == -1) { users[userid].labels.push(activeSessionsTypes[t]); users[userid].kinds.push(((t == 'kvm') || (t == 'multidesk')) ? 'desktop' : t); } // kinds are not translated, used for the tag colors
+                        if ((t != 'registry') && (users[userid].protocols.indexOf(t) == -1)) { users[userid].protocols.push(t); } // Registry sessions can't be ended remotely
+                        found = true;
+                    }
+                }
+                if (found) { r.push({ node: node, users: users }); }
+            }
+            r.sort(function (a, b) { var x = (a.node.name || '').toLowerCase(), y = (b.node.name || '').toLowerCase(); return (x > y) ? 1 : ((x < y) ? -1 : 0); });
+            return r;
+        }
+
+        // Returns the HTML container for the panel, the content is filled by updateActiveSessionsPanel()
+        function getActiveSessionsPanelContainer() {
+            if (getActiveSessionsScope() == null) return '';
+            return '<div id=activeSessionsPanel style=margin-bottom:6px></div>';
+        }
+
+        function updateActiveSessionsPanel() {
+            var scope = getActiveSessionsScope(), panel = Q('activeSessionsPanel');
+            if ((scope == null) || (panel == null)) return;
+            var list = getActiveSessionsList(scope), collapsed = (getstore('activeSessionsCollapsed', '0') == '1');
+            var x = '<div class=DevSt style=width:100%;padding-top:4px>';
+            x += '<span class=devHeaderx style=float:right>';
+            if (activeSessionsPanel.canSeeAll === true) {
+                x += '<select id=activeSessionsScopeSelect style=font-size:11px;margin-right:4px onchange=setActiveSessionsScope(this.value) onclick=haltEvent(event)>';
+                x += '<option value=own' + ((scope == 'own') ? ' selected' : '') + '>' + "My sessions" + '</option>';
+                x += '<option value=all' + ((scope == 'all') ? ' selected' : '') + '>' + "All users" + '</option>';
+                x += '</select>';
+            }
+            x += ((list.length == 1) ? "1 device" : format("{0} devices", list.length)) + '</span>';
+            x += '<img class=collapseImage src=images/c' + (collapsed ? '1' : '2') + '.png height=8 width=8 style=margin-left:2px;margin-right:2px;cursor:pointer onclick=toggleActiveSessionsPanel()></img>';
+            x += '<span style=cursor:pointer onclick=toggleActiveSessionsPanel()>' + ((scope == 'all') ? "Active Sessions - All Users" : "My Active Sessions") + '</span></div>';
+            if (collapsed == false) {
+                x += '<div style=padding:0;padding-left:10px>';
+                if (list.length == 0) {
+                    x += '<div style=padding:6px;opacity:.65><i>' + ((scope == 'all') ? "No devices have active sessions." : "You have no active sessions.") + '</i></div>';
+                } else {
+                    ensureActiveSessionsStyle();
+                    x += '<table class=aspTable cellpadding=0 cellspacing=0>';
+                    x += '<colgroup><col style=width:28px><col style=width:' + ((scope == 'all') ? '34%' : '42%') + '><col style=width:' + ((scope == 'all') ? '22%' : '26%') + '>' + ((scope == 'all') ? '<col style=width:18%>' : '') + '<col></colgroup>';
+                    x += '<tr class=aspHead><th></th><th>' + "Device" + '</th><th>' + "Group" + '</th>' + ((scope == 'all') ? ('<th>' + "User" + '</th>') : '') + '<th>' + "Sessions" + '</th></tr>';
+                    for (var i in list) {
+                        var node = list[i].node, mesh = meshes[node.meshid], fullRights = (GetNodeRights(node) == 0xFFFFFFFF);
+                        for (var userid in list[i].users) {
+                            var u = list[i].users[userid], chips = '';
+                            for (var j in u.labels) { chips += '<span class="aspChip aspChip-' + u.kinds[j] + '">' + EscapeHtml(u.labels[j]) + '</span>'; }
+                            // Users can end their own sessions, ending someone else's needs full rights on the device. The server and agent enforce the same rule.
+                            var close = '';
+                            if ((u.protocols.length > 0) && ((userid == userinfo._id) || fullRights)) {
+                                close = '<span class=aspClose tabindex=0 role=button title="' + "Disconnect this session" + '" onclick=\'return confirmEndActiveSession(event,"' + encodeURIComponentEx(node._id) + '","' + encodeURIComponentEx(userid) + '")\' onkeypress="if (event.key==\'Enter\') { this.click(); }">&#x2715;</span>';
+                            }
+                            x += '<tr class=aspRow onclick=\'gotoDevice("' + node._id + '",10,null,event)\' title="' + "Go to device" + '">';
+                            x += '<td class=aspCloseCell>' + close + '</td>';
+                            x += '<td class=aspEllipsis><div class="j' + node.icon + ' aspIcon"></div><b>' + EscapeHtml(node.name) + '</b></td>';
+                            x += '<td class="aspEllipsis aspMuted">' + (mesh ? EscapeHtml(mesh.name) : ('<i>' + "Individual Devices" + '</i>')) + '</td>';
+                            if (scope == 'all') { x += '<td class=aspEllipsis>' + EscapeHtml(getUserName(userid)) + ((userid == userinfo._id) ? (' <span class=aspYou>' + "You" + '</span>') : '') + '</td>'; }
+                            x += '<td>' + chips + '</td></tr>';
+                        }
+                    }
+                    x += '</table>';
+                }
+                x += '</div>';
+            }
+            panel.innerHTML = x;
+        }
+
+        // Styles of the active sessions panel. Colors are see-through so they work on light, dark and custom themes.
+        function ensureActiveSessionsStyle() {
+            if (Q('activeSessionsStyle') != null) return;
+            var st = document.createElement('style');
+            st.id = 'activeSessionsStyle';
+            st.textContent =
+                '.aspTable { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; margin:2px 0 4px 0 }' +
+                '.aspTable td, .aspTable th { padding:5px 8px; vertical-align:middle; text-align:left !important }' +
+                '.aspHead th { font-size:11px; font-weight:normal; text-transform:uppercase; letter-spacing:.04em; opacity:.6; padding-top:2px; padding-bottom:3px }' +
+                '.aspRow { cursor:pointer; border-top:1px solid rgba(128,128,128,.2) }' +
+                '.aspRow:hover { background-color:rgba(128,128,128,.12) }' +
+                '.aspEllipsis { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }' +
+                '.aspMuted { opacity:.65 }' +
+                '.aspIcon { display:inline-block; width:16px; height:16px; vertical-align:middle; margin:-2px 8px 0 0 }' +
+                '.aspCloseCell { text-align:center !important; padding-left:4px !important; padding-right:0 !important }' +
+                '.aspClose { display:inline-block; width:18px; height:18px; line-height:18px; border-radius:50%; text-align:center; font-size:11px; font-weight:bold; opacity:.55; cursor:pointer }' +
+                '.aspClose:hover, .aspClose:focus { opacity:1; background-color:#d9534f; color:#fff; outline:none }' +
+                '.aspChip { display:inline-block; padding:1px 8px; margin:1px 4px 1px 0; border-radius:10px; font-size:11px; line-height:16px; white-space:nowrap; border:1px solid rgba(128,128,128,.45); background-color:rgba(128,128,128,.15) }' +
+                '.aspChip-desktop { border-color:rgba(59,130,246,.55); background-color:rgba(59,130,246,.18) }' +
+                '.aspChip-terminal { border-color:rgba(34,197,94,.55); background-color:rgba(34,197,94,.18) }' +
+                '.aspChip-files { border-color:rgba(245,158,11,.6); background-color:rgba(245,158,11,.18) }' +
+                '.aspYou { display:inline-block; padding:0 6px; margin-left:4px; border-radius:8px; font-size:10px; line-height:14px; vertical-align:1px; background-color:rgba(128,128,128,.25) }';
+            document.head.appendChild(st);
+        }
+
+        // Ask before ending all of a user's sessions on a device from the active sessions panel
+        function confirmEndActiveSession(e, nodeid, userid) {
+            if (e) { haltEvent(e); }
+            if (xxdialogMode) return false;
+            var node = getNodeFromId(decodeURIComponent(nodeid)), xuserid = decodeURIComponent(userid);
+            if ((node == null) || (node.sessions == null)) return false;
+            var list = getActiveSessionsList('all'), u = null;
+            for (var i in list) { if (list[i].node == node) { u = list[i].users[xuserid]; } }
+            if ((u == null) || (u.protocols.length == 0)) return false;
+            if ((xuserid != userinfo._id) && (GetNodeRights(node) != 0xFFFFFFFF)) return false;
+            var msg, several = (u.labels.length > 1);
+            if (xuserid == userinfo._id) {
+                msg = format(several ? "Disconnect your {0} sessions on \"{1}\"?" : "Disconnect your {0} session on \"{1}\"?", u.labels.join(', '), node.name);
+            } else {
+                msg = format(several ? "Disconnect the {0} sessions of {1} on \"{2}\"?" : "Disconnect the {0} session of {1} on \"{2}\"?", u.labels.join(', '), getUserName(xuserid), node.name);
+            }
+            setDialogMode(2, "Disconnect Session", 3, function (b, tag) {
+                for (var i in tag.protocols) { endDeviceSession(tag.protocols[i], tag.nodeid, tag.userid); }
+            }, msg, { nodeid: nodeid, userid: userid, protocols: u.protocols.slice() });
+            return false;
+        }
+
+        function setActiveSessionsScope(scope) {
+            if ((scope != 'own') && (scope != 'all')) return;
+            putstore('activeSessionsScope', scope);
+            updateActiveSessionsPanel();
+        }
+
+        function toggleActiveSessionsPanel() {
+            putstore('activeSessionsCollapsed', (getstore('activeSessionsCollapsed', '0') == '1') ? '0' : '1');
+            updateActiveSessionsPanel();
         }
 
         function putstore(name, val) {

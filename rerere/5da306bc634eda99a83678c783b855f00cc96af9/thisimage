@@ -2032,6 +2032,20 @@ function handleServerCommand(data) {
                 if (!data.reply) sendConsoleText("Run commands (" + data.runAsUser + "): " + data.cmds);
 
                 // data.runAsUser: 0=Agent,1=UserOrAgent,2=UserOnly
+                // On Windows, the child_process 'uid' option only moves the new process into the user's session, it still runs with the
+                // agent's LocalSystem token. To really run as the logged in user, start a child agent with the user's own token
+                // (WTSQueryUserToken + CreateProcessAsUserW) and get the output back over named pipes.
+                if ((process.platform == 'win32') && (data.runAsUser > 0) && ((data.type == 1) || (data.type == 2))) {
+                    var runAsSession = getRunCommandsWindowsSession();
+                    if (runAsSession != null) { runCommandsAsWindowsUser(data, runAsSession); break; }
+                    if (data.runAsUser == 2) {
+                        // This command can only run as user and nobody is logged in
+                        if (data.reply) { mesh.SendCommand({ action: 'msg', type: 'runcommands', result: "No user logged in, commands not run.", sessionid: data.sessionid, responseid: data.responseid }); } else { sendConsoleText("Run commands: no user logged in, commands not run."); }
+                        break;
+                    }
+                    sendConsoleText("Run commands: no user logged in, running as agent.");
+                    data.runAsUser = 0; // No user logged in, run as agent
+                }
                 var options = {};
                 if (data.runAsUser > 0) {
                     try { options.uid = require('user-sessions').consoleUid(); } catch (ex) { }
@@ -2499,91 +2513,6 @@ function getSystemInformation(func) {
 }
 
 // Get a formatted response for a given directory path
-// Folders the File Commander offers as locations, as environment variables. When someone is logged in, the
-// user's folders replace the agent's own, so %USERPROFILE% or $HOME is that user's and not the service account's.
-// Only values that are a single absolute path are sent.
-function sendEnvPaths(ws, reqid) {
-    var win = (process.platform == 'win32'), env = {}, user = null, k;
-    for (k in process.env) { env[win ? k.toUpperCase() : k] = process.env[k]; }
-    function expand(v) { return (typeof v != 'string') ? v : v.replace(/%([^%]+)%/g, function (m, n) { var x = env[n.toUpperCase()]; return (typeof x == 'string') ? x : m; }); }
-    function send() {
-        var r = {};
-        for (k in env) {
-            var v = env[k];
-            if ((typeof v != 'string') || (v.indexOf(win ? ';' : ':') >= 0)) continue;
-            if ((win && /^[A-Za-z]:(\\|$)/.test(v)) || (!win && (v[0] == '/'))) { r[k] = v; }
-        }
-        try { ws.write(Buffer.from(JSON.stringify({ action: 'envpaths', reqid: reqid, platform: process.platform, user: user, env: r }))); } catch (ex) { }
-    }
-    if (win) {
-        var p = null;
-        try { p = require('user-sessions').enumerateUsers(); } catch (ex) { }
-        if (p == null) { send(); return; }
-        p.then(function (u) {
-            var name = null, consoleId = null;
-            try { consoleId = require('user-sessions').consoleUid(); } catch (ex) { }
-            for (var i in u) { if ((u[i].State == 'Active') && ((name == null) || (i == consoleId))) { name = u[i].Username; } }
-            if (name != null) { try { user = name; winUserPaths(name, env, expand); } catch (ex) { } }
-            send();
-        }, function () { send(); });
-    } else {
-        try {
-            var uid = require('user-sessions').consoleUid();
-            var name = require('user-sessions').getUsername(uid), home = null;
-            if (process.platform == 'darwin') { home = '/Users/' + name; }
-            else {
-                var pw = require('fs').readFileSync('/etc/passwd').toString().split('\n');
-                for (var i = 0; i < pw.length; i++) { var f = pw[i].split(':'); if ((f.length > 5) && (f[2] == String(uid))) { home = f[5]; break; } }
-            }
-            if (home) { user = name; env.HOME = home; env.USER = name; }
-        } catch (ex) { }
-        if (env.HOME) {
-            var dirs = { DESKTOP: 'Desktop', DOCUMENTS: 'Documents', DOWNLOADS: 'Downloads', PICTURES: 'Pictures', MUSIC: 'Music', VIDEOS: 'Videos' };
-            for (k in dirs) { env[k] = env.HOME + '/' + dirs[k]; }
-            try { // Linux desktops can rename these folders
-                var x = require('fs').readFileSync(env.HOME + '/.config/user-dirs.dirs').toString().split('\n');
-                for (var i = 0; i < x.length; i++) {
-                    var m = /^XDG_([A-Z]+)_DIR="(.*)"$/.exec(x[i].trim());
-                    if (m && (m[1] in dirs)) { env[m[1]] = m[2].replace('$HOME', env.HOME); }
-                }
-            } catch (ex) { }
-        }
-        send();
-    }
-}
-
-// Set the profile folders of a logged in Windows user into env, from the registry
-function winUserPaths(name, env, expand) {
-    var reg = require('win-registry'), list = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList';
-    var sids = reg.QueryKey(reg.HKEY.LocalMachine, list).subkeys || [], sid = null, profile = null, n = name.toLowerCase();
-    for (var i = 0; i < sids.length; i++) {
-        var p = null;
-        try { p = expand(reg.QueryKey(reg.HKEY.LocalMachine, list + '\\' + sids[i], 'ProfileImagePath')); } catch (ex) { }
-        if (typeof p != 'string') continue;
-        var base = p.split('\\').pop().toLowerCase();
-        if (base == n) { sid = sids[i]; profile = p; break; } // Exact folder name wins over sam.DOMAIN
-        if ((profile == null) && (base.indexOf(n + '.') == 0)) { sid = sids[i]; profile = p; }
-    }
-    if (profile == null) return;
-    env.USERNAME = name;
-    env.USERPROFILE = profile;
-    env.HOMEDRIVE = profile.substring(0, 2);
-    env.HOMEPATH = profile.substring(2);
-    env.APPDATA = profile + '\\AppData\\Roaming';
-    env.LOCALAPPDATA = profile + '\\AppData\\Local';
-    env.TEMP = env.TMP = env.LOCALAPPDATA + '\\Temp';
-    var known = { DESKTOP: 'Desktop', DOCUMENTS: 'Documents', DOWNLOADS: 'Downloads', PICTURES: 'Pictures', MUSIC: 'Music', VIDEOS: 'Videos' };
-    for (var k in known) { env[k] = profile + '\\' + known[k]; }
-    try { // The user's own variables, such as OneDrive or a moved TEMP
-        var ue = reg.QueryKey(reg.HKEY.Users, sid + '\\Environment').values || [];
-        for (var i = 0; i < ue.length; i++) { var v = reg.QueryKey(reg.HKEY.Users, sid + '\\Environment', ue[i]); if (typeof v == 'string') { env[ue[i].toUpperCase()] = expand(v); } }
-    } catch (ex) { }
-    // Known folders, which OneDrive and folder redirection move
-    var usf = sid + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders';
-    var shell = { DESKTOP: 'Desktop', DOCUMENTS: 'Personal', DOWNLOADS: '{374DE290-123F-4565-9164-39C4925E467B}', PICTURES: 'My Pictures', MUSIC: 'My Music', VIDEOS: 'My Video' };
-    for (var k in shell) { try { var v = reg.QueryKey(reg.HKEY.Users, usf, shell[k]); if (typeof v == 'string') { env[k] = expand(v); } } catch (ex) { } }
-}
-
 function getDirectoryInfo(reqpath) {
     var response = { path: reqpath, dir: [] };
     if (((reqpath == undefined) || (reqpath == '')) && (process.platform == 'win32')) {
@@ -2630,6 +2559,20 @@ function getDirectoryInfo(reqpath) {
 // screen), the desktop itself, the foreground Explorer window, or the only open Explorer window; on macOS the front
 // Finder window; else the Downloads folder. Calls func({ path, kind, note, error }): note tells why the folder
 // under the drop point was not used, path is null if nothing was found and error then says why.
+// Module sent to the helper agent that runs as the logged in Windows user (win-userdispatch). It runs the drop folder lookup
+// script, passed in base64 in an environment variable, and returns PowerShell's output stream.
+var dropTargetUserModule = "var cp = require('child_process');\n\
+function run(script) {\n\
+    var env = {};\n\
+    for (var e in process.env) { env[e] = process.env[e]; }\n\
+    env['MESHDROPTARGET'] = script;\n\
+    var child = cp.execFile(process.env['windir'] + '\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe', ['powershell', '-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-Command', '& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MESHDROPTARGET))))'], { env: env });\n\
+    child.stderr.on('data', function (c) { try { global.ipcClient.write(c); } catch (ex) { } });\n\
+    child.on('exit', function () { setTimeout(function () { process.exit(); }, 1000); });\n\
+    return { out: child.stdout, in: child.stdin, child: child };\n\
+}\n\
+module.exports = { run: run };";
+
 // Lookups in progress, keeps the helper process and timer referenced so they are not collected before they finish
 var dropTargetLookups = {}, dropTargetLookupId = 0;
 function getDropTarget(x, y, display, mode, func, trace) {
@@ -2655,7 +2598,7 @@ function getDropTarget(x, y, display, mode, func, trace) {
         }
         return false;
     }
-    lookup.timer = setTimeout(function () { reply(null, null, null, 'The folder lookup timed out'); }, 20000); // Give up if the helper hangs
+    lookup.timer = setTimeout(function () { reply(null, null, null, 'The folder lookup timed out'); }, 30000); // Give up if the helper hangs
     step('start, mode ' + mode + ', point ' + x + ',' + y + ', display ' + display);
     var find = ((mode != 'desktop') && (mode != 'downloads'));
     x = ((typeof x == 'number') && (x >= 0)) ? Math.floor(x) : -1;
@@ -2730,34 +2673,67 @@ function getDropTarget(x, y, display, mode, func, trace) {
                 "[Console]::Out.Write(([string][char]2) + (B64 $folder) + '|' + (B64 $desktop) + '|' + (B64 $downloads) + '|' + (B64 $note) + ([string][char]3))", // Start from a string, [char] + string is not a concatenation
                 "[Console]::Out.Flush()"
             ].join('\r\n');
-            // The script is passed in an environment variable (as win-deskutils does), which keeps the command line short
-            var env = {};
-            for (var e in process.env) { env[e] = process.env[e]; }
-            env['MESHDROPTARGET'] = Buffer.from(ps).toString('base64');
-            var args = ['powershell', '-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-Command', '& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MESHDROPTARGET))))'];
-            var options = { type: 1, env: env }; // ILibProcessPipe_SpawnTypes_USER, the logged in user
-            if (require('MeshAgent')._tsid != null) { options = { type: 5, uid: require('MeshAgent')._tsid, env: env }; } // The session picked for remote desktop
-            step('starting PowerShell as ' + ((options.type == 5) ? ('session ' + options.uid) : 'the logged in user'));
-            var child = lookup.child = require('child_process').execFile(process.env['windir'] + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', args, options);
-            step('PowerShell started');
-            child.stdout.str = '';
-            child.stdout.on('data', function (c) { this.str += c.toString(); });
-            child.stderr.str = '';
-            child.stderr.on('data', function (c) { this.str += c.toString(); });
-            child.on('exit', function (code) {
-                step('PowerShell exited, code ' + code + ', output ' + child.stdout.str.length + ' chars, errors ' + child.stderr.str.length + ' chars');
-                // Output can still be in the pipe when the exit event fires, read it a moment later
-                lookup.readTimer = setTimeout(function () {
-                    var s = child.stdout.str, i = s.indexOf('\x02'), j = s.indexOf('\x03', i);
-                    var v = ((i < 0) || (j < 0)) ? [] : s.substring(i + 1, j).split('|');
-                    var folder = v[0] ? b64(v[0]) : null, desktop = v[1] ? b64(v[1]) : null, downloads = v[2] ? b64(v[2]) : null, note = v[3] ? b64(v[3]) : null;
-                    var err = (child.stderr.str + ' ' + ((i < 0) ? child.stdout.str : '')).trim().substring(0, 300);
-                    if (v.length == 0) { note = 'the folder lookup printed nothing (exit code ' + code + ')' + (err ? (': ' + err) : ''); }
-                    if (!downloads) { downloads = getWindowsDownloadsFolder(); }
-                    if (pick(folder, desktop, downloads, note)) return;
-                    reply(null, null, null, 'Folder lookup failed (exit code ' + code + ')' + (err ? (': ' + err) : ''));
-                }, 300);
-            });
+            // Read the helper's output: folder for the drop, desktop, downloads and note, in base64 between \x02 and \x03
+            var finishWindows = function (out, errText, how) {
+                var i = out.indexOf('\x02'), j = out.indexOf('\x03', i);
+                var v = ((i < 0) || (j < 0)) ? [] : out.substring(i + 1, j).split('|');
+                var folder = v[0] ? b64(v[0]) : null, desktop = v[1] ? b64(v[1]) : null, downloads = v[2] ? b64(v[2]) : null, note = v[3] ? b64(v[3]) : null;
+                var err = (errText + ' ' + ((i < 0) ? out : '')).trim().substring(0, 300);
+                if (v.length == 0) { note = 'the folder lookup printed nothing (' + how + ')' + (err ? (': ' + err) : ''); }
+                if (!downloads) { downloads = getWindowsDownloadsFolder(); }
+                if (pick(folder, desktop, downloads, note)) return;
+                reply(null, null, null, 'Folder lookup failed (' + how + ')' + (err ? (': ' + err) : ''));
+            };
+            var psb64 = Buffer.from(ps).toString('base64');
+
+            // Run PowerShell as the logged in user with their own token (win-userdispatch). The child_process 'uid' option only moves a
+            // process into the user's session, it keeps the agent's LocalSystem token, and then it can not see the user's Explorer windows.
+            var dispatcher = null;
+            try {
+                var dopts = { modules: [{ name: 'meshcore-droptarget', script: dropTargetUserModule }], launch: { module: 'meshcore-droptarget', method: 'run', args: [psb64], split: true } };
+                if (require('MeshAgent')._tsid != null) { dopts.sessionId = require('MeshAgent')._tsid; } // The session picked for remote desktop
+                try { dopts.noConsole = !require('win-virtual-terminal').supported; } catch (ex) { }
+                dispatcher = lookup.child = require('win-userdispatch').dispatch(dopts);
+            } catch (ex) { step('win-userdispatch not available: ' + ex); dispatcher = null; }
+            if (dispatcher != null) {
+                step('helper started as ' + dispatcher.user + (dispatcher.viaTaskScheduler ? ' (Task Scheduler)' : ''));
+                var dout = '';
+                dispatcher.on('connection', function (sock) {
+                    lookup.socket = sock;
+                    step('helper connected');
+                    var dend = function () {
+                        if (lookup.ended) return;
+                        lookup.ended = true;
+                        step('helper finished, output ' + dout.length + ' chars');
+                        try { dispatcher.close(); } catch (ex) { }
+                        finishWindows(dout, '', 'user helper');
+                    };
+                    sock.on('data', function (c) { dout += c.toString(); });
+                    sock.on('end', dend);
+                    sock.on('close', dend);
+                    sock.on('error', dend);
+                });
+            } else {
+                // Older agent cores without win-userdispatch: start PowerShell in the user's session directly.
+                // The script is passed in an environment variable (as win-deskutils does), which keeps the command line short
+                var env = {};
+                for (var e in process.env) { env[e] = process.env[e]; }
+                env['MESHDROPTARGET'] = psb64;
+                var args = ['powershell', '-NoProfile', '-NonInteractive', '-NoLogo', '-ExecutionPolicy', 'Bypass', '-Command', '& ([ScriptBlock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:MESHDROPTARGET))))'];
+                var options = { type: 1, env: env }; // ILibProcessPipe_SpawnTypes_USER, the logged in user
+                if (require('MeshAgent')._tsid != null) { options = { type: 5, uid: require('MeshAgent')._tsid, env: env }; } // The session picked for remote desktop
+                step('starting PowerShell in ' + ((options.type == 5) ? ('session ' + options.uid) : 'the user session'));
+                var child = lookup.child = require('child_process').execFile(process.env['windir'] + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', args, options);
+                child.stdout.str = '';
+                child.stdout.on('data', function (c) { this.str += c.toString(); });
+                child.stderr.str = '';
+                child.stderr.on('data', function (c) { this.str += c.toString(); });
+                child.on('exit', function (code) {
+                    step('PowerShell exited, code ' + code + ', output ' + child.stdout.str.length + ' chars, errors ' + child.stderr.str.length + ' chars');
+                    // Output can still be in the pipe when the exit event fires, read it a moment later
+                    lookup.readTimer = setTimeout(function () { finishWindows(child.stdout.str, child.stderr.str, 'exit code ' + code); }, 300);
+                });
+            }
         } else if (process.platform == 'darwin') {
             // Ask Finder for its front window, run as the console user in their GUI session
             var uid = require('user-sessions').consoleUid();
@@ -3185,7 +3161,12 @@ function terminal_consent_ask(ws) {
 function terminal_promise_connection_rejected(e)
 {
     // FAILED to connect terminal
-    this.ws.write(JSON.stringify({ ctrlChannel: '102938', type: 'console', msg: e.toString(), msgid: 2 }));
+    // msgid 2 makes the web UI display "Denied" whatever the text is, so send "Failed to start..." errors without a msgid,
+    // then the web UI displays the actual error text instead.
+    var msg = e.toString();
+    var ctrl = { ctrlChannel: '102938', type: 'console', msg: msg };
+    if (msg.indexOf('Failed to start') != 0) { ctrl.msgid = 2; }
+    this.ws.write(JSON.stringify(ctrl));
     this.ws.end();
 }
 
@@ -3263,30 +3244,140 @@ function terminal_promise_consent_rejected(e)
     } else { } // no websocket, maybe log some messages somewhere?
 }
 function promise_init(res, rej) { this._res = res; this._rej = rej; }
+// Returns the Windows session to run user commands in (console user first, then any active user), or null if nobody is logged in.
+function getRunCommandsWindowsSession() {
+    try { return require('win-userdispatch').findSession({}); } catch (ex) { sendConsoleText("Run commands: no user session found, " + ex); return null; }
+}
+
+// Module sent to the child agent that runs under the user's account. It launches the shell, feeds it the commands and returns its output streams.
+var runCommandsUserModule = "var cp = require('child_process');\n\
+function run(type, cmds) {\n\
+    var child;\n\
+    if (type == 2) { child = cp.execFile(process.env['windir'] + '\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe', ['powershell', '-noprofile', '-nologo', '-command', '-']); }\n\
+    else { child = cp.execFile(process.env['windir'] + '\\\\system32\\\\cmd.exe', ['cmd']); }\n\
+    child.stderr.on('data', function (c) { try { global.ipcClient.write(c); } catch (ex) { } });\n\
+    child.on('exit', function () { var exitTimer = setTimeout(function () { process.exit(); }, 1000); });\n\
+    child.stdin.write(cmds + '\\r\\nexit\\r\\n');\n\
+    return { out: child.stdout, in: child.stdin, child: child };\n\
+}\n\
+module.exports = { run: run };";
+
+// Wrapper module for the user terminal child agent. The child has no visible console, so anything the terminal module logs
+// with console.log() (for example 'Error calling SetWinEventHook' or 'Error Spawning CMD') or throws while starting is lost and
+// the remote terminal just stays blank. This sends those messages to the remote terminal instead.
+var userTerminalWrapperModule = "function report(msg) { try { global.ipcClient.write('\\r\\n[User terminal] ' + msg + '\\r\\n'); } catch (ex) { } }\n\
+var origLog = console.log;\n\
+console.log = function () { var a = []; for (var i = 0; i < arguments.length; ++i) { a.push(String(arguments[i])); } report(a.join(' ')); try { origLog.apply(console, arguments); } catch (ex) { } };\n\
+var exitTimer = null;\n\
+function start(mod, method, cols, rows) {\n\
+    try { return require(mod)[method](cols, rows); }\n\
+    catch (ex) { report('Failed to start: ' + ex); exitTimer = setTimeout(function () { process.exit(); }, 3000); throw ex; }\n\
+}\n\
+module.exports = { start: start };";
+
+// Run commands on Windows as the user logged into the given session. win-userdispatch starts a child agent with the user's
+// own token and no window, the child runs the shell and streams the output back to us.
+function runCommandsAsWindowsUser(data, session) {
+    var replydata = '', done = false, timer = null, dispatcher = null;
+    var finish = function (err) {
+        if (done) return;
+        done = true;
+        if (timer != null) { clearTimeout(timer); timer = null; }
+        if (err) { replydata += err; if (!data.reply) { sendConsoleText(err); } }
+        if (data.reply) {
+            mesh.SendCommand({ action: 'msg', type: 'runcommands', result: replydata, sessionid: data.sessionid, responseid: data.responseid });
+        } else {
+            sendConsoleText("Run commands completed.");
+        }
+        try { if ((dispatcher != null) && (dispatcher._runSocket != null)) { dispatcher._runSocket.end(); } } catch (ex) { }
+        try { if (dispatcher != null) { dispatcher.close(); } } catch (ex) { }
+        delete mesh.cmdchild;
+    };
+    mesh.cmdchild = {};
+    try {
+        // On Windows versions without ConPTY (Windows 7/8), the child must start with no console at all, having the system create
+        // its console at startup fails there (STATUS_DLL_INIT_FAILED). The shell the child starts gets its own windowless console.
+        var noConsole = false;
+        try { noConsole = !require('win-virtual-terminal').supported; } catch (ex) { }
+        dispatcher = require('win-userdispatch').dispatch({ sessionId: session.SessionId, noConsole: noConsole, modules: [{ name: 'meshcore-runcommands', script: runCommandsUserModule }], launch: { module: 'meshcore-runcommands', method: 'run', args: [data.type, data.cmds], split: true } });
+    } catch (ex) { finish("Unable to run commands as user: " + ex); return; }
+    mesh.cmdchild = dispatcher;
+    sendConsoleText("Run commands: running as " + dispatcher.user + (dispatcher.viaTaskScheduler ? " (using the Task Scheduler, the agent is not running as LocalSystem)." : (" (pid " + dispatcher.pid + ").")));
+    timer = setTimeout(function () { timer = null; var st = 'unknown'; try { st = dispatcher.status(); } catch (ex) { } finish("Unable to start commands as user " + dispatcher.user + " (timeout, " + st + ")."); }, 60000);
+    dispatcher.on('connection', function (s) {
+        if (timer != null) { clearTimeout(timer); timer = null; }
+        dispatcher._runSocket = s;
+        s.on('data', function (c) { replydata += c.toString(); if (!data.reply) { sendConsoleText(c.toString()); } });
+        s.on('end', function () { finish(); });
+        s.on('close', function () { finish(); });
+        s.on('error', function () { finish(); });
+    });
+}
+
+function terminal_userpromise_rejected(e)
+{
+    // Unable to list the logged in users
+    var that = this.that;
+    this.that = null;
+    if ((that != null) && (that.httprequest != null) && (that.httprequest.connectionPromise != null)) { that.httprequest.connectionPromise._rej('Failed to start user terminal session, unable to get the logged in users: ' + e); }
+}
+
 function terminal_userpromise_resolved(u)
 {
 
     var that = this.that;
+    if ((u.Active == null) || (u.Active.length == 0))
+    {
+        // Nobody is logged in, so there is no user to start the shell as. Fail right away instead of leaving the terminal waiting.
+        this.that = null;
+        that.httprequest.connectionPromise._rej('Failed to start user terminal session, no user is logged in.');
+        return;
+    }
     if (u.Active.length > 0)
     {
         var tmp;
         var username = '"' + u.Active[0].Domain + '\\' + u.Active[0].Username + '"';
 
 
-        if (require('win-virtual-terminal').supported)
+        // win-userdispatch starts the terminal process with the user's own token and without a console window (no Task Scheduler)
+        try
         {
-            // ConPTY PseudoTerminal
-            tmp = require('win-dispatcher').dispatch({ user: username, modules: [{ name: 'win-virtual-terminal', script: getJSModule('win-virtual-terminal') }], launch: { module: 'win-virtual-terminal', method: (that.httprequest.protocol == 9 ? 'StartPowerShell' : 'Start'), args: [this.cols, this.rows] } });
+            if (require('win-virtual-terminal').supported)
+            {
+                // ConPTY PseudoTerminal
+                tmp = require('win-userdispatch').dispatch({ user: username, modules: [{ name: 'win-virtual-terminal', script: getJSModule('win-virtual-terminal') }], launch: { module: 'win-virtual-terminal', method: (that.httprequest.protocol == 9 ? 'StartPowerShell' : 'Start'), args: [this.cols, this.rows] } });
+            }
+            else
+            {
+                // Legacy Terminal (Windows 7/8), it needs a real console window, win-terminal hides it once started
+                // It is started through a small wrapper that sends any startup error to the remote terminal instead of the hidden console.
+                tmp = require('win-userdispatch').dispatch({ user: username, console: true, modules: [{ name: 'win-terminal', script: getJSModule('win-terminal') }, { name: 'meshcore-termwrap', script: userTerminalWrapperModule }], launch: { module: 'meshcore-termwrap', method: 'start', args: ['win-terminal', (that.httprequest.protocol == 9 ? 'StartPowerShell' : 'Start'), this.cols, this.rows] } });
+            }
         }
-        else
+        catch (ex)
         {
-            // Legacy Terminal
-            tmp = require('win-dispatcher').dispatch({ user: username, modules: [{ name: 'win-terminal', script: getJSModule('win-terminal') }], launch: { module: 'win-terminal', method: (that.httprequest.protocol == 9 ? 'StartPowerShell' : 'Start'), args: [this.cols, this.rows] } });
+            that.httprequest.connectionPromise._rej('Failed to start user terminal session, ' + ex.toString());
+            this.that = null;
+            return;
         }
         that.httprequest._dispatcher = tmp;
         that.httprequest._dispatcher.connectionPromise = that.httprequest.connectionPromise;
         that.httprequest._dispatcher.on('connection', terminal_user_onconnection);
         that.httprequest._dispatcher.on('~', terminal_onfinalized);
+
+        // If the user's terminal process never connects back, report an error instead of leaving a blank terminal
+        tmp._startTimer = setTimeout(function (d, p) {
+            d._startTimer = null;
+            if (!p.completed) {
+                var st = 'unknown';
+                try { st = d.status(); } catch (ex) { }
+                var msg = 'Failed to start user terminal session, the terminal process for ' + d.user + ' did not connect back: ' + st + '.';
+                try { sendConsoleText(msg); } catch (ex) { } // The web UI only shows "Denied" for this error, so also log it to the agent console
+                try { d.close(); } catch (ex) { }
+                p._rej(msg);
+            }
+        }, 30000, tmp, that.httprequest.connectionPromise);
+        tmp.once('connection', function () { if (this._startTimer != null) { clearTimeout(this._startTimer); this._startTimer = null; } });
     }
     this.that = null;
     that = null;
@@ -3336,7 +3427,7 @@ function terminal_promise_consent_resolved()
                 userPromise.that = this;
                 userPromise.cols = cols;
                 userPromise.rows = rows;
-                userPromise.then(terminal_userpromise_resolved);
+                userPromise.then(terminal_userpromise_resolved, terminal_userpromise_rejected);
             }
         } catch (ex)
         {
@@ -4490,11 +4581,6 @@ function onTunnelData(data)
                     */
                     break;
                 }
-                case 'envpaths': {
-                    // Folders the File Commander offers as locations
-                    sendEnvPaths(this, cmd.reqid);
-                    break;
-                }
                 case 'mkdir': {
                     // Create a new empty folder
                     fs.mkdirSync(cmd.path);
@@ -4626,6 +4712,7 @@ function onTunnelData(data)
                     {
                         // Find the folder for files dropped on the remote desktop
                         var tunnel = this;
+                        try { tunnel.write(Buffer.from(JSON.stringify({ action: 'droptarget', reqid: cmd.reqid, ack: true }))); } catch (ex) { } // Tell the browser this core does folder lookups, the lookup can take a few seconds
                         var droptargetReply = function (r) { try { tunnel.write(Buffer.from(JSON.stringify({ action: 'droptarget', reqid: cmd.reqid, path: r.path, kind: r.kind, note: r.note, error: r.error, v: 3 }))); } catch (ex) { } };
                         try { getDropTarget(cmd.x, cmd.y, cmd.display, cmd.mode, droptargetReply, (cmd.trace === true) ? sendConsoleText : null); } catch (ex) { droptargetReply({ path: null, error: 'Folder lookup failed: ' + ex }); }
                         break;
@@ -4904,7 +4991,11 @@ function onTunnelControlData(data, ws) {
         case 'termsize': {
             // Indicates a change in terminal size
             if (process.platform == 'win32') {
-                if (ws.httprequest._dispatcher == null) return;
+                if (ws.httprequest._dispatcher == null) {
+                    // Legacy terminal running inside the agent itself (admin terminal on Windows without ConPTY)
+                    if ((ws.httprequest._term != null) && (typeof ws.httprequest._term.resizeTerminal == 'function')) { ws.httprequest._term.resizeTerminal(obj.cols, obj.rows); }
+                    return;
+                }
                 //sendConsoleText('Win32-TermSize: ' + obj.cols + 'x' + obj.rows);
                 if (ws.httprequest._dispatcher.invoke) { ws.httprequest._dispatcher.invoke('resizeTerminal', [obj.cols, obj.rows]); }
             } else {
