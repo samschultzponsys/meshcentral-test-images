@@ -361,8 +361,13 @@ jobs:
                          docker buildx imagetools inspect --raw "$IMAGE@$d" | jq -r '.manifests[]?.digest'
                        done | sort -u | jq -R . | jq -sc .)
 
-          to_delete=$(jq -c --argjson decisions "$decisions" --argjson referenced "$referenced" \
+          # The lists go to jq through files: with thousands of versions they are too large for one command line argument.
+          tmp=$(mktemp -d)
+          printf '%s' "$decisions" > "$tmp/decisions.json"
+          printf '%s' "$referenced" > "$tmp/referenced.json"
+          to_delete=$(jq -c --slurpfile decisions "$tmp/decisions.json" --slurpfile referenced "$tmp/referenced.json" \
                          --arg ucut "$untagged_cutoff" '
+            ($decisions[0]) as $decisions | ($referenced[0]) as $referenced |
             [ ($decisions[] | select(.action != "keep")),
               (.[] | select((.tags | length) == 0 and .created_at < $ucut
                             and (.digest as $d | $referenced | any(.[]; . == $d) | not))
