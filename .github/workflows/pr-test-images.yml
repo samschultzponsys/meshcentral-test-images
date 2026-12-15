@@ -5,8 +5,10 @@
 #
 #   ghcr.io/<owner>/meshcentral:pr-<number>   one image per open PR of yours
 #   ghcr.io/<owner>/meshcentral:my-prs        all your open PRs merged together
-#                                              (a PR that conflicts with the others is left out
-#                                              and listed in the run summary)
+#                                              (only ever updated when EVERY open PR merged in)
+#   ghcr.io/<owner>/meshcentral:my-prs-partial  a combined build where some PR could not be merged;
+#                                              it is left out, my-prs stays on the last complete
+#                                              build and the run is marked failed so you hear about it
 #
 # Each build also gets a fixed tag like pr-8301-20261105-2123 that never moves.
 #
@@ -106,6 +108,14 @@ jobs:
             current=$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Image}}' 2>/dev/null \
                         | jq -r '(if has("config") then . else (to_entries[0].value) end)
                                  | .config.Labels["io.github.pr-test-images.key"] // ""' 2>/dev/null || true)
+            if [ "$tag" = "my-prs" ] && [ "$current" != "$key" ]; then
+              # A combined build that had to leave a PR out goes to my-prs-partial; don't retry it
+              # every hour while nothing has changed.
+              partial=$(docker buildx imagetools inspect "$image:my-prs-partial" --format '{{json .Image}}' 2>/dev/null \
+                          | jq -r '(if has("config") then . else (to_entries[0].value) end)
+                                   | .config.Labels["io.github.pr-test-images.key"] // ""' 2>/dev/null || true)
+              [ "$partial" = "$key" ] && { echo "::warning::my-prs: still cannot merge every PR (see my-prs-partial); add a saved resolution"; current=$key; }
+            fi
             if [ "$FORCE" != "true" ] && [ "$current" = "$key" ]; then
               echo "$tag: up to date, skipping"
             else
@@ -140,6 +150,7 @@ jobs:
         env:
           PRS: ${{ matrix.prs }}
           BASE: ${{ matrix.base }}
+          TAG: ${{ matrix.tag }}
         run: |
           set -euo pipefail
           git init -q src && cd src
@@ -208,6 +219,12 @@ jobs:
           echo "included=${included[*]}" >> "$GITHUB_OUTPUT"
           echo "skipped=${skipped[*]:-}" >> "$GITHUB_OUTPUT"
           echo "stamp=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_OUTPUT"
+          # Never replace my-prs with a build that is missing PRs
+          if [ "$TAG" = "my-prs" ] && [ ${#skipped[@]} -gt 0 ]; then
+            echo "tag=my-prs-partial" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          fi
           echo "heads=$(for n in "${included[@]}"; do printf '#%s@%s ' "$n" "$(git rev-parse --short pr/$n)"; done)" >> "$GITHUB_OUTPUT"
 
       # Same preparation the official image builds do before running the Dockerfile.
@@ -243,10 +260,10 @@ jobs:
           images: ${{ needs.plan.outputs.image }}
           flavor: latest=false
           tags: |
-            type=raw,value=${{ matrix.tag }}
-            type=raw,value=${{ matrix.tag }}-${{ steps.src.outputs.stamp }}
+            type=raw,value=${{ steps.src.outputs.tag }}
+            type=raw,value=${{ steps.src.outputs.tag }}-${{ steps.src.outputs.stamp }}
           labels: |
-            org.opencontainers.image.title=MeshCentral test build ${{ matrix.tag }}
+            org.opencontainers.image.title=MeshCentral test build ${{ steps.src.outputs.tag }}
             org.opencontainers.image.description=Unofficial test image: ${{ env.UPSTREAM_REPO }} ${{ env.UPSTREAM_BRANCH }} + PR(s) ${{ steps.src.outputs.heads }}
             org.opencontainers.image.revision=${{ matrix.base }}
             io.github.pr-test-images.key=${{ matrix.key }}
@@ -271,7 +288,7 @@ jobs:
       - name: Summary
         env:
           IMAGE: ${{ needs.plan.outputs.image }}
-          TAG: ${{ matrix.tag }}
+          TAG: ${{ steps.src.outputs.tag }}
           STAMP: ${{ steps.src.outputs.stamp }}
           INCLUDED: ${{ steps.src.outputs.included }}
           SKIPPED: ${{ steps.src.outputs.skipped }}
@@ -295,7 +312,15 @@ jobs:
             echo "Or in compose.yaml: \`image: $IMAGE:$TAG\`"
             echo
             echo "This exact build never changes under the tag \`$TAG-$STAMP\`."
+            if [ "$TAG" = "my-prs-partial" ]; then
+              echo
+              echo "**\`my-prs\` was NOT updated** because the PRs above were left out; it still points to the last build with every PR."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$TAG" = "my-prs-partial" ]; then
+            echo "::error::my-prs not updated: PR(s) $SKIPPED could not be merged. Published as $TAG instead."
+            exit 1
+          fi
 
   # Once a day (and on every manual run) delete:
   #   - every tag of a PR that is no longer open (merged or closed)
@@ -344,8 +369,8 @@ jobs:
 
           # Decide what to do with every tagged version.
           decisions=$(jq -c --argjson open "$open" --arg cutoff "$cutoff" '
-            def ours:   test("^(pr-[0-9]+|my-prs)(-[0-9]{8}-[0-9]{4})?$");
-            def moving: test("^(pr-[0-9]+|my-prs)$");
+            def ours:   test("^(pr-[0-9]+|my-prs|my-prs-partial)(-[0-9]{8}-[0-9]{4})?$");
+            def moving: test("^(pr-[0-9]+|my-prs|my-prs-partial)$");
             def closed: (capture("^pr-(?<n>[0-9]+)") | .n | tonumber) as $n | ($open | any(. == $n)) | not;
             [ .[] | select(.tags | length > 0) | . + { action: (
                 if   any(.tags[]; ours | not)                            then "keep"
