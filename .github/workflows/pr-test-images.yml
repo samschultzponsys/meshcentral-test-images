@@ -95,10 +95,11 @@ jobs:
               tag: "pr-\(.number)", prs: "\(.number)", title: .title,
               base: $base, key: "\($base)+\(.headRefOid)" }]' <<<"$prs")
           if [ -z "$ONLY_PR" ] && [ "$(jq length <<<"$prs")" -ge 2 ]; then
-            candidates=$(jq -c --arg base "$base" --argjson p "$prs" --arg builder "$BUILDER_SHA" '. + [{
+            # my-prs goes first so it is built before the single PR images
+            candidates=$(jq -c --arg base "$base" --argjson p "$prs" --arg builder "$BUILDER_SHA" '[{
                 tag: "my-prs", prs: ([$p[].number | tostring] | join(" ")),
                 title: "All open PRs combined", base: $base,
-                key: ([$base] + [$p[].headRefOid] + [$builder] | join("+")) }]' <<<"$candidates")
+                key: ([$base] + [$p[].headRefOid] + [$builder] | join("+")) }] + .' <<<"$candidates")
           fi
 
           matrix='[]'
